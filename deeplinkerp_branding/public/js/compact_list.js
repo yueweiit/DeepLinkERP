@@ -391,6 +391,16 @@
 		return list?.doctype === DOCTYPE && list.view_name === "List" && (!list.view || list.view === "List");
 	}
 
+	// Every grid route also carries one shared class so common list styling needs no per-route selector list.
+	function setRouteClass(root, active) {
+		const body = root.document?.body;
+		if (!body) return;
+		const routes = root.__dlpActiveGridRoutes || (root.__dlpActiveGridRoutes = new Set());
+		if (active) routes.add(config.routeClass); else routes.delete(config.routeClass);
+		body.classList.toggle(config.routeClass, active);
+		body.classList.toggle("dlp-grid-active", routes.size > 0);
+	}
+
 	function isListRoute(frappe) {
 		const route = frappe.get_route?.() || [];
 		return String(route[0]).toLowerCase() === "list" && route[1] === DOCTYPE && (!route[2] || String(route[2]).toLowerCase() === "list");
@@ -471,7 +481,7 @@
 			activate() {
 				list.dlpBusinessDateSort?.enter();
 				this.syncDisclosureRowGuard?.(isListRoute(frappe));
-				root.document?.body?.classList.toggle(config.routeClass, isListRoute(frappe));
+				setRouteClass(root, isListRoute(frappe));
 				root.document?.body?.classList.toggle(`${config.routeClass}-readonly`, isListRoute(frappe) && providerReadonly(this));
 				if (isListRoute(frappe) && providerActive(this)) config.provider.onActivate?.(this);
 				this.restoreRowDetails?.();
@@ -1231,7 +1241,7 @@
 			return result;
 		};
 		frappe.router?.on("change", () => {
-			root.document?.body?.classList.toggle(config.routeClass, isListRoute(frappe));
+			setRouteClass(root, isListRoute(frappe));
 			// Native ListFactory caches by route; its doctype key may be an empty namespace.
 			const list = [frappe.get_list_view?.(DOCTYPE), frappe.views?.list_view?.[`List/${DOCTYPE}/List`], frappe.views?.list_view?.[DOCTYPE], root.cur_list].find(isNativeList);
 			list?.dlpBusinessDateSort?.enter();
@@ -1272,7 +1282,7 @@
 			providerRows: [], providerPayload: null, providerOrderBy: config.defaultSort, page: 0, pageSize: 100, total: null, requestId: 0, querySignature: null,
 			translate: root.__ || (x => x),
 			setPage(value) { this.page = Math.max(0, Number(value) || 0); },
-			activate() { surface.dlpBusinessDateSort?.enter(); root.document.body.classList.toggle(config.routeClass, active()); this.restoreRowDetails?.(); },
+			activate() { surface.dlpBusinessDateSort?.enter(); setRouteClass(root, active()); this.restoreRowDetails?.(); },
 			savePreferences() { this.preferences = normalizePreferences(this.preferences, permitted, config.provider.columns); try { root.localStorage?.setItem(key, JSON.stringify(this.preferences)); } catch (_) { /* Rendering must work without storage. */ } surface.$frappe_list.toggleClass('dlp-po-standard', this.preferences.density === 'standard'); },
 			setColumns(columns) { this.preferences.columns = columns; this.savePreferences(); render(); },
 			nativeControlFields: new Set(), ...filterActions(),
