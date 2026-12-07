@@ -10,7 +10,7 @@ const source = fs.readFileSync(
 function host() {
 	let filter,
 		counter = 0;
-	const calls = [];
+	const calls = [], setups = {};
 	const root = {
 		crypto: {
 			randomUUID: () => `00000000-0000-0000-0000-${String(++counter).padStart(12, "0")}`,
@@ -30,7 +30,7 @@ function host() {
 		frappe: {
 			ui: {
 				form: {
-					on() {},
+					on(doctype, handlers) { setups[doctype] = handlers.setup; },
 					save(frm, action, callback) {
 						const endpoint = action === "cancel" ? "cancel" : "savedocs";
 						const data =
@@ -56,6 +56,7 @@ function host() {
 	return {
 		root,
 		calls,
+		setup: frm => setups[frm.doc.doctype](frm),
 		filter: (...args) => filter?.(...args),
 		install: () => vm.runInNewContext(source, context),
 	};
@@ -70,6 +71,35 @@ const form = (name = "new-purchase-order-a", doctype = "Purchase Order") => ({
 	},
 });
 const args = (options) => Object.fromEntries(new URLSearchParams(options.data));
+
+test("blocked native toolbar actions finish, preserve edits, and can be retried without a refresh", async () => {
+	const h = host(), frm = form("PO-EDIT"), btn = {disabled: false};
+	h.root.cur_frm = frm;
+	h.root.frappe.msgprint = () => {};
+	frm.handle_save_fail = (button, onError) => { button.disabled = false; onError?.(); };
+	frm.$wrapper = {on() {}};
+	frm.save = function(action, callback, button) {
+		button.disabled = true;
+		return new Promise(resolve => h.root.frappe.ui.form.save(this, action, r => {button.disabled = false; resolve(r);}, button));
+	};
+	frm.savesubmit = frm.savecancel = () => { throw Error("blocked action entered the native confirmation"); };
+	h.setup(frm);
+	frm.dlpReversalIdentity = {doctype: frm.doc.doctype, name: frm.doc.name};
+	frm.dlpReversalChecking = true;
+	frm.doc.items[0].rate = 41;
+	for (const attempt of [() => frm.save("Update", null, btn), () => frm.savesubmit(btn), () => frm.savecancel(btn)]) {
+		await attempt();
+		assert.equal(btn.disabled, false);
+		assert.equal(h.calls.length, 0);
+	}
+	frm.dlpReversalChecking = false;
+	const retry = frm.save("Update", null, btn);
+	assert.equal(h.calls.length, 1);
+	assert.equal(JSON.parse(args(h.calls[0]).doc).items[0].rate, 41);
+	frm.reply({docs: [frm.doc]});
+	await retry;
+	assert.equal(btn.disabled, false);
+});
 
 test("native transport preserves key for a lost response and rotates for business changes or confirmed success", () => {
 	const h = host(),

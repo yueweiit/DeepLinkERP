@@ -1,10 +1,32 @@
 if (!window.dlpPurchasePaymentFormInstalled) {
  const translateText = (text) => (window.__ || (value => value))(text);
+ const blockedReason = frm => {
+  if (window.cur_frm !== frm || frm.dlpReversalIdentity?.doctype !== frm.doc.doctype ||
+      frm.dlpReversalIdentity?.name !== frm.doc.name) return null;
+  if (frm.dlpReversalChecking) return "正在核对冲销状态，请稍候。";
+  if (frm.dlpReversal && (frm.dlpReversal.stage !== 'completed' || frm.dlpReversal.refresh_failed))
+   return "冲销未完成，相关操作暂缓办理。";
+  return null;
+ };
+ // Stop before Frappe disables the toolbar button or starts a success action.
+ const guardToolbar = frm => {
+  for (const method of ["save", "savesubmit", "savecancel"]) {
+   const original = frm[method];
+   frm[method] = function(...args) {
+    const reason = blockedReason(this);
+    if (!reason) return original.apply(this, args);
+    frappe.msgprint(translateText(reason));
+    this.handle_save_fail(method === "save" ? args[2] : args[0], method === "save" ? args[3] : args[2]);
+    return Promise.resolve();
+   };
+  }
+ };
  window.dlpPurchasePaymentFormInstalled = true;
  for (const doctype of ["Purchase Receipt", "Purchase Order", "Purchase Invoice", "Payment Entry"]) {
   frappe.ui.form.on(doctype, {
    setup(frm) {
     if (doctype === "Payment Entry") return;
+    guardToolbar(frm);
     frm.$wrapper.on("refresh-fields.dlpProcurementFirstPaint", () => {
      const route = frappe.get_route();
      if (window.cur_frm !== frm || route[2] !== frm.doc.name || !window.DLPDeskFirstLoad?.isPending(route)) return;
@@ -29,13 +51,11 @@ if (!window.dlpPurchasePaymentFormInstalled) {
  const nativeSave = frappe.ui.form.save;
  frappe.ui.form.save = function(frm, action, callback, btn) {
   if (!supported.has(frm.doc.doctype) || window.cur_frm !== frm) return nativeSave.apply(this, arguments);
-  if (frm.dlpReversalChecking && frm.dlpReversalIdentity?.name === frm.doc.name) {
-   frappe.msgprint(translateText("正在核对冲销状态，请稍候。"));
-   return;
-  }
-  if (frm.dlpReversalIdentity?.doctype === frm.doc.doctype && frm.dlpReversalIdentity?.name === frm.doc.name &&
-      frm.dlpReversal && (frm.dlpReversal.stage !== 'completed' || frm.dlpReversal.refresh_failed)) {
-   frappe.msgprint(translateText("冲销未完成，相关操作暂缓办理。"));
+  const reason = blockedReason(frm);
+  if (reason) {
+   frappe.msgprint(translateText(reason));
+   if (btn) $(btn).prop("disabled", false);
+   callback?.({exc: translateText(reason)});
    return;
   }
   const snapshot = JSON.stringify(canonical(frm.doc));
