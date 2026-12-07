@@ -1,19 +1,15 @@
 (function (root, factory) {
-	const api = factory(root, root.DeepLinkERPCompactList || (typeof require === "function" ? require("./compact_list.js") : null));
+	const load = (name, file) => root[name] || (typeof require === "function" ? require(file) : null);
+	const api = factory(root, load("DeepLinkERPCompactList", "./compact_list.js"), load("DeepLinkERPSalesStatus", "./sales_order_status.js"));
 	if (typeof module === "object" && module.exports) module.exports = api;
 	root.DeepLinkERPSalesWorkspace = api;
 	if (root.frappe?.listview_settings) api.install(root);
-})(typeof globalThis !== "undefined" ? globalThis : this, function (root, engine) {
+})(typeof globalThis !== "undefined" ? globalThis : this, function (root, engine, salesStatus) {
 	"use strict";
 	const API = "deeplinkerp_branding.services.compact_sales_service.";
-	const financialGroups = { pending: ["Pending Deposit Confirmation", "Deposit Confirmation Processing"], approved: ["Pending Production", "Pending Final Payment", "Deliverable", "Partially Delivered", "Completed"], rejected: ["Rejected"] };
-	const financialLabels = { pending: "待财务审核", approved: "已放行生产", rejected: "已驳回" };
-	const financialGroup = value => Object.keys(financialGroups).find(group => financialGroups[group].includes(value));
-	const financialLabel = value => financialLabels[financialGroup(value)] || "—";
-	const statusLabels = { "Pending Confirmation": "待确认", "Pending Deposit Confirmation": "待财务放行", "Deposit Confirmation Processing": "CRM/MES 同步中", "Pending Production": "生产已放行", "Pending Final Payment": "待尾款确认", "Deliverable": "可发货", "Partially Delivered": "部分发货", "Completed": "已完成", "Rejected": "已驳回", "Cancelled": "已取消", "Closed": "已关闭" };
-	const orderStatusLabels = { Draft: "草稿", "To Deliver and Bill": "待交付及开票", "To Bill": "待开票", "To Deliver": "待交付", Completed: "已完成", Cancelled: "已取消", Closed: "已关闭", "On Hold": "已暂停" };
+	const { financialGroups, financialLabels, financialGroup, financialLabel, statusLabels, orderStatusLabels } = salesStatus;
 	const COLUMNS = [
-		["name", "CRM / ERP 订单号", 190], ["customer_name", "客户", 165], ["custom_process_status", "财务审核状态", 145], ["dlp_product", "产品", 170], ["dlp_quantity", "数量", 105], ["grand_total", "ERP 订单金额", 145], ["delivery_date", "预计交付日期", 110], ["transaction_date", "订单日期", 105],
+		["name", "CRM / ERP 订单号", 190], ["customer_name", "客户", 165], ["custom_process_status", "财务审核状态", 145], ["dlp_product", "产品", 170], ["dlp_quantity", "数量", 105], ["grand_total", "ERP 订单金额", 145], ["delivery_date", "预计交付日期", 150], ["transaction_date", "订单日期", 105],
 		["title", "ERP 标题", 170], ["contact_display", "联系人", 160], ["contact_email", "联系人邮箱", 200], ["contact_mobile", "联系电话", 140], ["customer", "ERP 客户编码", 150], ["dlp_sales_person", "业务负责人", 155], ["custom_odt", "ODT", 130], ["custom_remark", "销售备注", 230], ["company", "公司", 180], ["currency", "币种", 70], ["status", "交付状态", 145], ["advance_paid", "ERP 预付款汇总", 150], ["owner", "ERP 创建人", 190], ["creation", "创建时间", 165], ["modified_by", "ERP 更新人", 190], ["modified", "更新时间", 165], ["per_delivered", "已交付", 85], ["per_billed", "已开票", 85], ["project", "项目", 130],
 		["dlp_business_state", "业务状态", 125], ["dlp_receipts", "关联收款记录", 290], ["dlp_sync", "财务确认 / 同步", 200], ["dlp_last_confirmation", "最近确认人 / 时间", 235], ["dlp_actions", "操作", 110],
 	].map(([fieldname, label, width]) => ({ fieldname, label, width }));
@@ -36,6 +32,32 @@
 		const columns = itemColumns.filter(([field]) => permitted.has(field));
 		if (!columns.length) return `<p>${esc(t("无权查看产品明细"))}</p>`;
 		return engine.detailTable({columns,items:detail.items,escape:esc,translate:t,wrapperClass:"dlp-sales-items-scroll",tableClass:`dlp-sales-items ${full ? "" : "dlp-sales-items-overview"}`,textFields:["item_name","custom_specifications","warehouse"],textClass:"dlp-sales-item-text",columnClass:field=>[primaryItemFields.has(field)?"":"dlp-sales-extra-item",["idx","qty","rate","custom_item_tax_amount","amount"].includes(field)?"dlp-sales-item-number":""].filter(Boolean).join(" "),format:(field,item)=>["rate","custom_item_tax_amount","amount"].includes(field)?money(item[field],currency):field==="qty"?esc(item[field] ?? "—"):undefined});
+	}
+	const inlineItemFields = ["idx", "item_code", "item_name", "custom_specifications", "qty", "rate", "amount", "custom_item_tax_amount", "delivery_date"];
+	const itemLabels = Object.fromEntries(itemColumns);
+	const quantity = value => Number(value).toLocaleString(undefined, { maximumFractionDigits: 3 });
+	// Optional columns appear only when they carry information beyond the order header.
+	function inlineItemTable(detail) {
+		const permitted = new Set(detail.item_fields || []), items = detail.items || [], header = detail.header || {}, currency = header.currency;
+		const informative = { custom_item_tax_amount: items.some(item => Number(item.custom_item_tax_amount)), delivery_date: items.some(item => item.delivery_date && item.delivery_date !== header.delivery_date) };
+		const fields = inlineItemFields.filter(field => permitted.has(field) && informative[field] !== false);
+		if (!fields.length) return `<p>${esc(t("无权查看产品明细"))}</p>`;
+		const units = new Set(items.map(item => item.uom).filter(Boolean));
+		const numeric = new Set(["idx", "qty", "rate", "amount", "custom_item_tax_amount"]);
+		const cell = (field, item) => {
+			if (["rate", "amount", "custom_item_tax_amount"].includes(field)) return money(item[field], currency);
+			if (field === "qty") return item.qty == null ? "—" : `${esc(quantity(item.qty))}${permitted.has("uom") && item.uom ? ` <span class="dlp-sales-uom">${esc(item.uom)}</span>` : ""}`;
+			if (["item_name", "custom_specifications"].includes(field)) return `<span class="dlp-sales-item-text">${esc(item[field] ?? "—")}</span>`;
+			return esc(item[field] ?? "—");
+		};
+		const total = field => items.reduce((sum, item) => sum + (Number(item[field]) || 0), 0);
+		const labelAt = fields.findIndex(field => !numeric.has(field));
+		const footer = fields.map((field, index) => {
+			if (field === "qty") return `<td class="dlp-sales-item-number">${esc(quantity(total("qty")))}${permitted.has("uom") && units.size === 1 ? ` <span class="dlp-sales-uom">${esc([...units][0])}</span>` : ""}</td>`;
+			if (["amount", "custom_item_tax_amount"].includes(field)) return `<td class="dlp-sales-item-number">${money(total(field), currency)}</td>`;
+			return `<td>${index === labelAt ? esc(t("合计 · {0} 项", [items.length])) : ""}</td>`;
+		}).join("");
+		return `<div class="dlp-sales-items-scroll"><table class="table dlp-sales-items dlp-sales-items-inline"><thead><tr>${fields.map(field => `<th data-fieldname="${field}"${numeric.has(field) ? ' class="dlp-sales-item-number"' : ""}>${esc(t(itemLabels[field] || field))}</th>`).join("")}</tr></thead><tbody>${items.map(item => `<tr>${fields.map(field => `<td data-fieldname="${field}" title="${esc(item[field] ?? "")}"${numeric.has(field) ? ' class="dlp-sales-item-number"' : ""}>${cell(field, item)}</td>`).join("")}</tr>`).join("")}</tbody>${items.length > 1 ? `<tfoot><tr>${footer}</tr></tfoot>` : ""}</table></div>`;
 	}
 	function detailsHTML(detail) {
 		const header = detail.header;
@@ -83,10 +105,14 @@
 		if (field === "advance_paid") return prepayment(doc);
 		if (field === "name") return esc(doc.custom_crm_order_no || doc.name);
 		if (field === "dlp_business_state") {
-			if (doc.status === "Cancelled" && doc.custom_process_status === "Rejected") return esc(tr("已驳回"));
-			const native = orderStatusLabels[doc.status] || doc.status;
-			const terminal = ["Draft", "Cancelled", "Closed", "On Hold", "Completed"].includes(doc.status);
-			return esc(tr((terminal ? native : statusLabels[doc.custom_process_status] || native) || "—"));
+			const { label, tone } = salesStatus.businessState(doc);
+			return `<span class="dlp-sales-state dlp-sales-tone-${tone}">${esc(tr(label))}</span>`;
+		}
+		if (field === "delivery_date") {
+			const hint = salesStatus.deliveryHint(doc, undefined, tr);
+			if (!hint) return undefined;
+			const date = formatters.date ? formatters.date(doc.delivery_date) : doc.delivery_date;
+			return `${esc(date)}<small class="dlp-sales-due dlp-sales-tone-${hint.tone}" title="${esc(hint.label)}">${esc(hint.short)}</small>`;
 		}
 		if (field === "custom_process_status") return `<span class="dlp-sales-state dlp-sales-financial-${financialGroup(doc[field]) || "unknown"}">${esc(tr(financialLabel(doc[field])))}</span>`;
 		if (field === "status") return `<span class="dlp-sales-state">${esc(tr(orderStatusLabels[doc[field]] || doc[field] || "—"))}</span>`;
@@ -432,8 +458,8 @@
 			return `<button class="dlp-sales-expand" type="button" data-name="${esc(doc.name)}" aria-expanded="${open}" aria-label="${esc(t(open ? "收起产品明细" : "展开产品明细"))}">${open ? "⌄" : "›"}</button><a class="dlp-sales-name" href="${esc(controller.list.get_form_link(doc))}" data-name="${esc(doc.name)}">${value}</a>`;
 		},
 
-		rowExtra: (controller, doc) => controller.salesExpanded?.has(doc.name) ? `<section class="dlp-sales-expanded"><strong>${esc(t("订单产品明细"))}</strong>${itemTable(controller.salesExpanded.get(doc.name))}</section>` : "",
+		rowExtra: (controller, doc) => controller.salesExpanded?.has(doc.name) ? `<section class="dlp-sales-expanded"><strong>${esc(t("订单产品明细"))}</strong>${inlineItemTable(controller.salesExpanded.get(doc.name))}</section>` : "",
 		afterRender: controller => { controller.updateSalesSelection?.(); mountScrollTop(controller, salesListActive(controller)); mountHorizontalScroll(controller, salesListActive(controller)); },
 	});
-	return { ...grid, COLUMNS, presets, itemTable, detailsHTML, receiptsHTML, loadDetailReceipts, transformQuery, financialLabel, statusLabels, orderStatusLabels, updateReleaseSelection, rejectSelectedOrder, invalidateExpandedDetails, dismissAutomaticOnboarding };
+	return { ...grid, COLUMNS, presets, itemTable, inlineItemTable, detailsHTML, receiptsHTML, loadDetailReceipts, transformQuery, financialLabel, statusLabels, orderStatusLabels, updateReleaseSelection, rejectSelectedOrder, invalidateExpandedDetails, dismissAutomaticOnboarding };
 });

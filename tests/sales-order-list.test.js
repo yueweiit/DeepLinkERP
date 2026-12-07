@@ -344,7 +344,7 @@ test('an old review cannot enable a changed selection or a refreshed order',asyn
 function mountedReleaseFixture() {
  const engine=require('../deeplinkerp_branding/public/js/compact_list.js'),vm=require('node:vm');
  const f=releaseSelectionFixture();let config,route=['List','Sales Order','List'];
- const env={frappe:{...f.controller.root.frappe,get_route:()=>route,model:{std_fields_list:['name','owner','docstatus']},perm:{has_perm:()=>true},session:{user:'qa'},boot:{sitename:'qa'}},DeepLinkERPCompactList:{...engine,create(value){config=value;return engine.create(value);}}};
+ const env={frappe:{...f.controller.root.frappe,get_route:()=>route,model:{std_fields_list:['name','owner','docstatus']},perm:{has_perm:()=>true},session:{user:'qa'},boot:{sitename:'qa'}},DeepLinkERPSalesStatus:require('../deeplinkerp_branding/public/js/sales_order_status.js'),DeepLinkERPCompactList:{...engine,create(value){config=value;return engine.create(value);}}};
  vm.runInNewContext(fs.readFileSync(require.resolve('../deeplinkerp_branding/public/js/sales_order_list.js'),'utf8'),env);
  const list={doctype:'Sales Order',view_name:'List',view:'List',page:{},meta:{fields:grid.COLUMNS.map(col=>({fieldname:col.fieldname,permlevel:0}))},fields:[],data:[{name:'SO-A',modified:'old'}],settings:{},get_args:()=>({filters:[],or_filters:[]}),get_call_args(){return {args:this.get_args()};},no_change:()=>false,render_header(){},refresh(){},get_checked_items(){return this.data;},on_row_checked(){}};
  const controller=env.DeepLinkERPSalesWorkspace.mount(list,env);
