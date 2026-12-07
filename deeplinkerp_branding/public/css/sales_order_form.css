@@ -18,7 +18,29 @@
 :is([data-theme=dark] body,body[data-theme=dark]) .dlp-sales-overview{box-shadow:none}
 :is([data-theme=dark] body,body[data-theme=dark]) .dlp-sales-overview-due>strong{color:#f6ca73}
 :is([data-theme=dark] body,body[data-theme=dark]) .dlp-sales-overview-remark{background:#3d2e16;color:#f6dca3}
-.frappe-control.dlp-sales-noise{display:none!important}
+.dlp-sales-overview-links{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--border-color,#e2e6ea)}
+.dlp-sales-overview-links[hidden]{display:none!important}
+.dlp-sales-overview-links-label{font-size:12px;font-weight:600;color:var(--text-muted,#6b7785)}
+.dlp-sales-overview-links .crm-payment-entry-link-wrapper{display:contents}
+.dlp-sales-overview-links :is(.form-column,form,.frappe-control,.form-group,.control-input-wrapper,.control-input){display:contents}
+.dlp-sales-overview-links :is(.clearfix,.help-box,.tooltip-content){display:none!important}
+.dlp-sales-overview-links .form-links{display:flex;flex-wrap:wrap;gap:8px}
+.dlp-sales-overview-links .document-link{display:inline-flex;align-items:center;gap:4px;margin:0;padding:0;max-width:none;border:0;background:none;box-shadow:none}
+.dlp-sales-overview-links .document-link-badge{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border:1px solid #b9d2f0;border-radius:13px;background:#e8f1fc;color:#1d4f91;font-size:12px;font-weight:600;cursor:pointer}
+.dlp-sales-overview-links .document-link-badge .badge-link{color:inherit;text-decoration:none}
+.dlp-sales-overview-links .document-link-badge .count{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#1d4f91;color:#fff;font-size:11px;line-height:18px;text-align:center}
+.dlp-sales-overview-links .btn-new{width:26px;height:26px;padding:0;border-radius:13px;display:inline-flex;align-items:center;justify-content:center}
+.dlp-sales-overview-links .btn-new.hidden{display:none!important}
+:is([data-theme=dark] body,body[data-theme=dark]) .dlp-sales-overview-links .document-link-badge{color:#9cc4f5;background:#1b3150;border-color:#3d5f8c}
+.frappe-control.dlp-sales-noise,.form-section.dlp-sales-noise-section{display:none!important}
+.dlp-sales-native-order .form-section:not(.dlp-sales-order-header,.dlp-sales-items-first)>.section-body:not(.hide){display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:2px 24px;align-items:start;padding-left:12px;padding-right:12px}
+.dlp-sales-native-order .form-section>:is(.section-head,.section-body){max-width:none!important}
+@media(min-width:768px){.dlp-sales-native-order .form-section:not(.dlp-sales-order-header,.dlp-sales-items-first) .frappe-control:is([data-fieldname=in_words],[data-fieldname=base_in_words]){grid-column:span 2}}
+.dlp-sales-native-order .form-section:not(.dlp-sales-order-header,.dlp-sales-items-first)>.section-body>.form-column:not(.hide-control),.dlp-sales-native-order .form-section:not(.dlp-sales-order-header,.dlp-sales-items-first)>.section-body>.form-column:not(.hide-control)>form{display:contents}
+.dlp-sales-native-order .form-section:not(.dlp-sales-order-header,.dlp-sales-items-first) .form-column>form>.frappe-control{min-width:0;max-width:none;padding-right:0}
+.dlp-sales-native-order .form-section:not(.dlp-sales-order-header,.dlp-sales-items-first) .frappe-control:is([data-fieldtype=Table],[data-fieldtype="Table MultiSelect"],[data-fieldtype=HTML],[data-fieldtype="Text Editor"],[data-fieldtype=Text],[data-fieldtype="Small Text"],[data-fieldtype="Long Text"],[data-fieldtype=Code],[data-fieldtype="HTML Editor"]){grid-column:1/-1}
+.dlp-sales-native-order .form-section:not(.dlp-sales-order-header,.dlp-sales-items-first) .frappe-control:not([data-fieldtype=Table]) .control-value.like-disabled-input{min-height:0;height:auto;padding:2px 0;background:transparent;border:0;box-shadow:none;font-weight:500;color:var(--text-color,#1f272e)}
+.dlp-sales-native-order .form-section:not(.dlp-sales-order-header,.dlp-sales-items-first) .frappe-control:not([data-fieldtype=Table]) .control-label{margin-bottom:0;font-size:11px;color:var(--text-muted,#6b7785)}
 .dlp-sales-native-order .form-section>.section-body:first-child{padding-top:8px}
 .dlp-sales-native-order .form-section .section-head{padding-top:10px;padding-bottom:6px}
 .dlp-sales-native-order .form-section .form-group{margin-bottom:8px}

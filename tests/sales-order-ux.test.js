@@ -85,6 +85,31 @@ test("CRM bookkeeping fields are hidden only while they still hold their default
 	assert.doesNotMatch(asset("public/js/sales_order_overview.js"), /set_df_property|toggle_display|frm\.set_value|frappe\.call/, "the overview never edits field metadata or data");
 });
 
+test("submitted orders hide zero amounts and unticked boxes but keep key totals and editable fields", () => {
+	const controls = [
+		{ fieldname: "rounding_adjustment", fieldtype: "Currency", status: "Read" },
+		{ fieldname: "disable_rounded_total", fieldtype: "Check", status: "Read" },
+		{ fieldname: "is_subcontracted", fieldtype: "Check", status: "Read" },
+		{ fieldname: "custom_china_settled_amount", fieldtype: "Currency", status: "Read" },
+		{ fieldname: "advance_paid", fieldtype: "Currency", status: "Read" },
+		{ fieldname: "total_taxes_and_charges", fieldtype: "Currency", status: "Read" },
+		{ fieldname: "discount_amount", fieldtype: "Currency", status: "Write" },
+		{ fieldname: "in_words", fieldtype: "Data", status: "Read" },
+	];
+	const doc = { docstatus: 1, rounding_adjustment: 0, disable_rounded_total: 0, is_subcontracted: 1, custom_china_settled_amount: 0, advance_paid: 0, total_taxes_and_charges: "0", discount_amount: 0, in_words: "" };
+	assert.deepEqual(overview.settledNoiseFields(doc, controls), ["rounding_adjustment", "disable_rounded_total", "total_taxes_and_charges"]);
+	assert.deepEqual(overview.settledNoiseFields({ ...doc, docstatus: 0 }, controls), [], "draft values still change while editing");
+});
+
+test("the CRM payment link is shown inside the overview instead of between header and items", () => {
+	const source = asset("public/js/sales_order_overview.js"), css = asset("public/css/sales_order_form.css");
+	assert.match(source, /\.crm-payment-entry-link-wrapper/);
+	assert.match(source, /new root\.MutationObserver/);
+	assert.match(css, /\.dlp-sales-overview-links \.document-link-badge\{/);
+	assert.match(css, /\.dlp-sales-native-order \.form-section:not\(\.dlp-sales-order-header,\.dlp-sales-items-first\)>\.section-body:not\(\.hide\)\{display:grid/);
+	assert.match(css, /\.form-section\.dlp-sales-noise-section\{display:none!important\}|\.form-section\.dlp-sales-noise-section/);
+});
+
 test("sales lists no longer shrink the desk sidebar and new assets are registered", () => {
 	const css = asset("public/css/purchase_order_list.css");
 	assert.doesNotMatch(css, /dlp-sales-order-grid-active[^{]*\{\s*--sidebar-width/);

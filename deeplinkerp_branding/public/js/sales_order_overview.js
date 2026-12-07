@@ -23,6 +23,15 @@
 	};
 	const noiseFields = doc => Object.keys(NOISE).filter(field => NOISE[field](doc[field]));
 
+	// After submission values no longer change, so zero amounts and unticked boxes only repeat defaults.
+	const KEEP_WHEN_ZERO = new Set(["grand_total", "rounded_total", "total", "net_total", "total_qty", "advance_paid", "custom_china_settled_amount"]);
+	const NUMERIC = new Set(["Currency", "Float", "Int", "Percent"]);
+	function settledNoiseFields(doc, controls) {
+		if (doc.docstatus === 0) return [];
+		return controls.filter(({ fieldname, fieldtype, status }) => status === "Read" && !KEEP_WHEN_ZERO.has(fieldname)
+			&& (NUMERIC.has(fieldtype) || fieldtype === "Check") && !Number(doc[fieldname])).map(control => control.fieldname);
+	}
+
 	function overviewHTML(doc, options = {}) {
 		const t = options.translate || translate, money = options.money || defaultMoney, date = options.date || defaultDate;
 		const currency = doc.currency, total = Number(doc.rounded_total || doc.grand_total) || 0, received = Number(doc.advance_paid) || 0;
@@ -57,10 +66,49 @@
 		let card = page.children(".dlp-sales-overview");
 		const show = !frm.doc.__islocal && !frm.doctype_layout;
 		if (!show) return card.remove();
-		if (!card.length) card = root.$('<section class="dlp-sales-overview"></section>').attr("aria-label", translate("订单概览")).prependTo(page);
-		card.html(overviewHTML(frm.doc));
-		const noise = new Set(noiseFields(frm.doc));
-		for (const field of Object.keys(NOISE)) frm.fields_dict[field]?.$wrapper?.toggleClass("dlp-sales-noise", noise.has(field));
+		if (!card.length) {
+			card = root.$('<section class="dlp-sales-overview"><div class="dlp-sales-overview-body"></div><div class="dlp-sales-overview-links" hidden></div></section>').attr("aria-label", translate("订单概览")).prependTo(page);
+			card.find(".dlp-sales-overview-links").append(root.$('<span class="dlp-sales-overview-links-label"></span>').text(translate("收付款")));
+		}
+		card.children(".dlp-sales-overview-body").html(overviewHTML(frm.doc));
+		adoptPaymentLinks(frm);
+		hideNoise(frm);
+	}
+
+	function hideNoise(frm) {
+		const controls = Object.values(frm.fields_dict).map(control => ({ fieldname: control.df?.fieldname, fieldtype: control.df?.fieldtype, status: control.disp_status }));
+		const noise = new Set([...noiseFields(frm.doc), ...settledNoiseFields(frm.doc, controls)]);
+		for (const [fieldname, control] of Object.entries(frm.fields_dict)) control.$wrapper?.toggleClass?.("dlp-sales-noise", noise.has(fieldname));
+		// Frappe only collapses sections whose controls it hid itself.
+		for (const section of frm.layout?.sections || []) {
+			const wrapper = section.wrapper;
+			if (!wrapper?.find || wrapper.hasClass("dlp-sales-order-header") || wrapper.hasClass("dlp-sales-items-first")) continue;
+			wrapper.toggleClass("dlp-sales-noise-section", !wrapper.find(".frappe-control:not(.hide-control):not(.dlp-sales-noise)").length);
+		}
+	}
+
+	// crm_integration re-inserts its Payment Entry link after the customer section on every refresh;
+	// keep it in the overview so it does not land between the header and the items.
+	function adoptPaymentLinks(frm) {
+		const layout = frm.layout?.wrapper?.[0];
+		const move = () => {
+			const slot = root.$(layout).find(".dlp-sales-overview-links").first();
+			if (!slot.length) return;
+			const stray = root.$(layout).find(".crm-payment-entry-link-wrapper").filter((_, node) => !slot[0].contains(node));
+			if (stray.length) {
+				slot.find(".crm-payment-entry-link-wrapper").remove();
+				slot.append(stray.last());
+				stray.not(stray.last()).remove();
+			}
+			slot.prop("hidden", !slot.find(".crm-payment-entry-link-wrapper").length);
+		};
+		move();
+		if (layout && !frm.dlp_payment_links_observer && typeof root.MutationObserver === "function") {
+			frm.dlp_payment_links_observer = new root.MutationObserver(records => {
+				if (records.some(record => [...record.addedNodes, ...record.removedNodes].some(node => node.classList?.contains("crm-payment-entry-link-wrapper")))) move();
+			});
+			frm.dlp_payment_links_observer.observe(layout, { childList: true, subtree: true });
+		}
 	}
 
 	function install(scope) {
@@ -69,5 +117,5 @@
 		scope.frappe.ui.form.on("Sales Order", handlers);
 	}
 
-	return { overviewHTML, noiseFields, render, install, NOISE };
+	return { overviewHTML, noiseFields, settledNoiseFields, render, install, NOISE, KEEP_WHEN_ZERO };
 });
