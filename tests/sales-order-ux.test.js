@@ -68,15 +68,16 @@ test("order overview summarizes amounts, progress and references from the loaded
 	assert.match(html, /dlp-sales-tone-success">已放行生产/);
 	assert.match(html, /订单金额<\/span><strong>MXN 95160/);
 	assert.match(html, /已收预付<\/span><strong>MXN 28548/);
-	assert.match(html, /dlp-sales-overview-due"><span>待收金额<\/span><strong>MXN 66612/);
+	assert.match(html, /dlp-doc-overview-due"><span>待收金额<\/span><strong>MXN 66612/);
 	assert.match(html, /1 天后到期/);
 	assert.match(html, /--dlp-progress:40%/);
+	assert.match(html, /dlp-doc-overview-primary"><span>订单金额/);
 	assert.match(html, /产品 <b>3 项 · 4,760 件<\/b>/);
 	assert.match(html, /CRM 单号 <b>ORD-1<\/b>/);
 	assert.match(html, /备注<\/span>Ship by air/);
 	const draft = overview.overviewHTML({ ...doc, docstatus: 0, status: "Draft", advance_paid: 0, custom_remark: "" }, { today: "2026-12-07", money: value => String(value), date: value => value });
 	assert.match(html, /交付 \/ 开票<\/span><strong>.*40%<small>开票 0%<\/small>/);
-	assert.doesNotMatch(draft, /待收金额|交付 \/ 开票|已收预付|dlp-sales-overview-remark/, "drafts show no settlement progress");
+	assert.doesNotMatch(draft, /待收金额|交付 \/ 开票|已收预付|dlp-doc-overview-remark/, "drafts show no settlement progress");
 });
 
 test("CRM bookkeeping fields are hidden only while they still hold their defaults", () => {
@@ -102,12 +103,13 @@ test("submitted orders hide zero amounts and unticked boxes but keep key totals 
 });
 
 test("the CRM payment link is shown inside the overview instead of between header and items", () => {
-	const source = asset("public/js/sales_order_overview.js"), css = asset("public/css/sales_order_form.css");
+	const source = asset("public/js/sales_order_overview.js"), css = asset("public/css/doc_overview.css");
 	assert.match(source, /\.crm-payment-entry-link-wrapper/);
 	assert.match(source, /new root\.MutationObserver/);
-	assert.match(css, /\.dlp-sales-overview-links \.document-link-badge\{/);
-	assert.match(css, /\.dlp-sales-native-order \.form-section:not\(\.dlp-sales-order-header,\.dlp-sales-items-first\)>\.section-body:not\(\.hide\)\{display:grid/);
-	assert.match(css, /\.form-section\.dlp-sales-noise-section\{display:none!important\}|\.form-section\.dlp-sales-noise-section/);
+	assert.match(css, /\.dlp-doc-overview-links \.document-link-badge\{/);
+	assert.match(css, /\.dlp-dense-form \.form-section:not\(\.dlp-sales-order-header,\.dlp-sales-items-first\)>\.section-body:not\(\.hide\)\{display:grid/);
+	assert.match(css, /\.form-section\.dlp-doc-noise-section\{display:none!important\}/);
+	assert.match(source, /keepSections: \["dlp-sales-order-header", "dlp-sales-items-first"\]/);
 });
 
 test("sales lists no longer shrink the desk sidebar and new assets are registered", () => {
@@ -116,7 +118,7 @@ test("sales lists no longer shrink the desk sidebar and new assets are registere
 	assert.doesNotMatch(css, /dlp-sales-order-grid-active[^{]*custom-filters-right-sidebar/);
 	const hooks = asset("hooks.py");
 	assert.match(hooks, /js\/sales_order_status\.js\?v=/);
-	assert.match(hooks, /css\/sales_order_form\.css\?v=/);
+	assert.match(hooks, /css\/doc_overview\.css\?v=/);
 	assert.match(hooks, /doctype_js\["Sales Order"\] = \[[^\]]*"public\/js\/sales_order_overview\.js"\]/);
 	assert.ok(hooks.indexOf("sales_order_status.js") > hooks.indexOf("compact_list.js"));
 });

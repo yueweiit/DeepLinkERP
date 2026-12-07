@@ -39,13 +39,16 @@
 
 	// Only open orders are flagged; a finished order's past date is history, not a warning.
 	function deliveryHint(doc, from = today(), translate = text => text) {
-		if (!doc.delivery_date || !awaitingDelivery(doc)) return null;
-		const days = daysUntil(doc.delivery_date, from);
+		return doc.delivery_date && awaitingDelivery(doc) ? dateHint(doc.delivery_date, from, translate) : null;
+	}
+
+	function dateHint(date, from = today(), translate = text => text) {
+		const days = daysUntil(date, from);
 		if (days === null || days > DUE_SOON_DAYS) return null;
 		if (days < 0) return { tone: "danger", days, label: translate("逾期 {0} 天").replace("{0}", -days), short: translate("逾期{0}天").replace("{0}", -days) };
 		if (days === 0) return { tone: "warning", days, label: translate("今天到期"), short: translate("今天") };
 		return { tone: "warning", days, label: translate("{0} 天后到期").replace("{0}", days), short: translate("{0}天后").replace("{0}", days) };
 	}
 
-	return { financialGroups, financialLabels, statusLabels, orderStatusLabels, financialGroup, financialLabel, financialTone, businessState, daysUntil, deliveryHint, awaitingDelivery, today, DUE_SOON_DAYS };
+	return { financialGroups, financialLabels, statusLabels, orderStatusLabels, financialGroup, financialLabel, financialTone, businessState, daysUntil, deliveryHint, dateHint, awaitingDelivery, today, DUE_SOON_DAYS };
 });
