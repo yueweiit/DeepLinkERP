@@ -51,9 +51,11 @@
    frm.dlpReversal=null;frm.$wrapper.find('.dlp-reversal-status').remove();
   }
   frm.dlpReversalIdentity=identity;
+  frm.dlpReversalChecking=frm.doctype!=='Payment Entry' && !frm.is_new();
   if(frm.is_new())return;
   const value=await refreshReversal(identity);
   if(frm.doctype!==identity.doctype || frm.doc.name!==identity.name || frm.dlpReversalGeneration!==generation)return;
+  frm.dlpReversalChecking=false;
   frm.dlpReversal=value;
   frm.$wrapper.find('.dlp-reversal-status').remove();
   if(value){
@@ -568,8 +570,21 @@
  async function formRefresh(frm){
   const name=frm.doc.name;
   returnContext(frm);
-  const reversal=await reversalForm(frm);
-  if (root.cur_frm === frm && frm.doc.name===name) await root.DeepLinkERPPurchaseWorkflow?.mountForm(frm, reversal);
+  const reversal=reversalForm(frm);
+  if (root.cur_frm !== frm || frm.doc.name!==name || frm.doctype==='Payment Entry') return reversal;
+  if (!root.DeepLinkERPPurchaseWorkflow) {
+   root.DLPDeskFirstLoad?.formReady(frm);
+   return reversal;
+  }
+  // The read-only item table is synchronous. Do not hold Frappe's refresh chain
+  // while the two independent checks decide which actions can be offered.
+  root.DeepLinkERPPurchaseWorkflow.mountForm(frm, reversal).catch(error=>{
+   if (root.cur_frm===frm && frm.doc.name===name) {
+    root.DLPDeskFirstLoad?.formReady(frm);
+    root.frappe.show_alert({message:t('关联进度不可见，请核对权限或刷新'),indicator:'orange'});
+   }
+   root.console?.error(error);
+  });
  }
  const recordColumns=[['posting_date','付款日期',96],['name','付款单号',165],['supplier','供应商',165],['company','公司',140],['payment_type','类型',65],['amount','整单金额',140],['bank_account','记账账户',165],['state','付款状态',155],['references','采购关联 / 分配币种',290],['vouchers','财务凭证 / 状态',240],['sync_issues','同步提示',145],['action','操作',100]].map(([fieldname,label,width])=>({fieldname,label,width}));
  function recordsRequest(c){const sort=c.providerOrderBy.replace(/^supplier\b/,'party').replace(/^state\b/,'docstatus');return {method:API+'get_payment_records',args:{...c.quick,native_filters:JSON.stringify(c.nativeFilterGroup?.get_filters() || []),or_filters:JSON.stringify(c.orFilterGroup?.get_filters() || []),start:c.page*c.pageSize,page_length:c.pageSize,order_by:sort}};}

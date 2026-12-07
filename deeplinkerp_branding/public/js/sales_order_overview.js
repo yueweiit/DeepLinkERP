@@ -44,7 +44,7 @@
 				submitted || received ? { label: "已收预付", html: esc(money(received, currency)) } : null,
 				submitted ? { label: "待收金额", html: esc(money(Math.max(total - received, 0), currency)), tone: total - received > 0.005 ? "due" : "" } : null,
 				{ label: "交付日期", html: `${esc(doc.delivery_date ? date(doc.delivery_date) : "—")}${hint ? `<small class="dlp-sales-due dlp-sales-tone-${hint.tone}">${esc(hint.label)}</small>` : ""}` },
-				submitted ? { label: "交付 / 开票", html: progressHTML(doc.per_delivered, `${esc(t("开票"))} ${engine.percent(doc.per_billed)}`) } : null,
+				submitted ? { label: "交付 / 开票", html: progressHTML(doc.per_delivered, `${esc(t("开票"))} ${engine.percent(doc.per_billed)}`, true) } : null,
 			],
 			remark: doc.custom_remark,
 		};
@@ -91,7 +91,10 @@
 	};
 
 	const render = frm => engine.render(frm);
-	const install = scope => engine.register(scope, "Sales Order", CONFIG);
+	const install = scope => {
+		engine.register(scope, "Sales Order", CONFIG);
+		scope.frappe.ui.form.on("Sales Order", { refresh: frm => scope.DLPDeskFirstLoad?.formReady(frm) });
+	};
 
 	return { overviewSpec, overviewHTML, noiseFields, settledNoiseFields, render, install, NOISE, KEEP_WHEN_ZERO, CONFIG };
 });

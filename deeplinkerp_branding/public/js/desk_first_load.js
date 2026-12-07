@@ -6,14 +6,17 @@
 	if (!router || window.DLPDeskFirstLoad) return;
 
 	const targets = {
-		"purchase-order": { doctype: "Purchase Order", label: "采购订单", area: "purchase" },
-		"purchase-receipt": { doctype: "Purchase Receipt", label: "采购入库", area: "purchase" },
+		"sales-order": { doctype: "Sales Order", label: "Sales Order", area: "sales", form: true },
+		"purchase-order": { doctype: "Purchase Order", label: "采购订单", area: "purchase", form: true },
+		"purchase-receipt": { doctype: "Purchase Receipt", label: "采购入库", area: "purchase", form: true },
+		"purchase-invoice": { doctype: "Purchase Invoice", label: "采购应付", area: "purchase", form: true, formOnly: true },
 		"purchase-payables": { doctype: "Purchase Invoice", label: "采购应付", area: "purchase", page: true },
 		"stock-entry": { doctype: "Stock Entry", label: "Stock movements", context: "Stock movement", area: "stock" },
 		"material-request": { doctype: "Material Request", label: "Material Request", area: "stock" },
 	};
 	const pageRoute = "purchase-payables";
 	const pendingMetadata = new Map();
+	const documentReads = new Map();
 	const managedPages = new WeakSet();
 	const filterJobs = new WeakMap();
 	const nativeRoute = router.route;
@@ -25,11 +28,12 @@
 	const superseded = Symbol("superseded desk route");
 	let pending, latest, parsing, view;
 
-	function getTarget() {
-		const match = /^([a-z-]+)(\/view\/list)?\/?$/.exec(router.get_sub_path_string());
+	function getTarget(path) {
+		const match = /^([a-z-]+)(\/view\/list)?\/?$/.exec(path);
 		if (!match || !Object.hasOwn(targets, match[1])) return;
 		const [, slug, list] = match;
 		const target = targets[slug];
+		if (target.formOnly) return;
 		if (target.page ? !list && frappe.boot.page_info?.[slug] && canRead(target)
 			: router.routes[slug]?.doctype === target.doctype) return slug;
 	}
@@ -38,8 +42,9 @@
 		return frappe.boot.user?.can_read?.includes(target.doctype);
 	}
 
-	function matches(slug, route = frappe.get_route() || []) {
+	function matches(slug, route = frappe.get_route() || [], name) {
 		const target = targets[slug];
+		if (name) return route[0] === "Form" && route[1] === target.doctype && route[2] === name;
 		return target.page ? route[0] === slug : route[0] === "List" &&
 			route[1] === target.doctype && (!route[2] || route[2] === "List");
 	}
@@ -81,6 +86,37 @@
 		const meta = doctypeMetadata(targets[slug].doctype);
 		return slug === pageRoute ? Promise.all([meta, doctypeMetadata("Page"), pageDefinition()]) : meta;
 	}
+
+	function orderDocument(load) {
+		const doctype = targets[load.slug].doctype, name = load.formName;
+		if (frappe.get_doc(doctype, name) && frappe.model.get_docinfo(doctype, name)) return;
+		const key = JSON.stringify([doctype, name]);
+		if (!documentReads.has(key)) {
+			// The same native GET supplies the document, field permissions and docinfo.
+			// Join it across retries. Never let a duplicate GET overwrite an open draft.
+			const read = Promise.resolve(frappe.call({
+				method: "frappe.desk.form.load.getdoc", type: "GET", args: { doctype, name }, silent: true,
+			})).then(() => {
+				if (!frappe.get_doc(doctype, name) || !frappe.model.get_docinfo(doctype, name)) {
+					throw Object.assign(new Error("Document not found"), { status: 404 });
+				}
+			}).finally(() => documentReads.delete(key));
+			documentReads.set(key, read);
+		}
+		return documentReads.get(key);
+	}
+
+	// Start the same metadata request on menu intent; it contains no business rows.
+	function warmLink(event) {
+		if (!frappe.boot?.setup_complete || window.navigator.onLine === false || window.navigator.connection?.saveData) return;
+		const link = event.target.closest?.("a[href]");
+		if (!link || (event.relatedTarget?.nodeType && link.contains(event.relatedTarget)) || link.origin !== window.location.origin) return;
+		const path = link.pathname.replace(/^\/desk\//, "");
+		const slug = getTarget(path);
+		if (slug && ["purchase", "sales"].includes(targets[slug].area) && canRead(targets[slug])) dependencies(slug)?.catch(() => {});
+	}
+	document.addEventListener?.("pointerover", warmLink, { passive: true });
+	document.addEventListener?.("focusin", warmLink);
 
 	function prefetch(slug) {
 		const next = Object.values(targets).find(target => target.area === targets[slug].area &&
@@ -132,7 +168,7 @@
 		if (pending !== load) return;
 		stopTimers(load);
 		const message = window.navigator.onLine === false ? "网络已断开，恢复连接后重试。"
-			: error?.status === 403 ? "没有权限打开此页面。" : "页面加载失败，可以重试。";
+			: error?.status === 403 ? "没有权限打开此页面。" : error?.status === 404 ? "找不到这张单据。" : "页面加载失败，可以重试。";
 		updateView(message, true);
 	}
 
@@ -171,7 +207,8 @@
 			catch (error) { fail(load, error); }
 			return;
 		}
-		const page = load.mounted;
+		// Never remove a cached document form: another tab may hold an unsaved draft.
+		const page = !load.formName && load.mounted;
 		if (page && frappe.pages?.[page.label] === page) {
 			// If initialization stalled before dispatch, remount only this list
 			// or Page. A full reload would affect drafts in other Desk tabs.
@@ -191,7 +228,7 @@
 
 	function track(name, retryData) {
 		const load = pending;
-		if (!load?.mounted || name !== (targets[load.slug].page ? load.slug : targets[load.slug].doctype)) return;
+		if (!load?.mounted || load.formName || name !== (targets[load.slug].page ? load.slug : targets[load.slug].doctype)) return;
 		const ticket = load.ticket = {
 			ready() {
 				if (pending !== load || load.ticket !== ticket || !matches(load.slug) ||
@@ -205,6 +242,13 @@
 		};
 		load.retryData = retryData;
 		return ticket;
+	}
+
+	function formReady(frm) {
+		const load = pending;
+		if (!load?.formName || load.formName !== frm.doc.name || targets[load.slug].doctype !== frm.doctype ||
+			frappe.container.page !== frm.wrapper || !matches(load.slug, undefined, load.formName)) return;
+		close();
 	}
 
 	function ownsPage(page) {
@@ -325,11 +369,15 @@
 
 	router.route = function (...args) {
 		if (!frappe.app || !frappe.container?.container || !frappe.boot.setup_complete) return nativeRoute.apply(this, args);
-		const slug = getTarget();
+		const path = router.get_sub_path_string();
+		const [kind, ...parts] = path.split("/");
+		const form = Object.hasOwn(targets, kind) && targets[kind].form && parts[0] && parts[0] !== "view" && !parts[0].startsWith("new-") &&
+			router.routes[kind]?.doctype === targets[kind].doctype;
+		const slug = form ? kind : getTarget(path);
 		const isolated = Boolean(slug || pending || managedPages.has(frappe.container.page));
 		const options = frappe.route_options;
 		const load = {
-			slug, isolated,
+			slug, isolated, formName: form ? parts.map(router.decode_component || decodeURIComponent).join("/") : null,
 			options: options && (options !== latest?.exposedOptions || !isolated) ? { ...options } : null,
 		};
 		latest = load;
@@ -367,7 +415,7 @@
 		}
 		if (load?.slug) {
 			if (window.navigator.onLine === false) throw new Error("Desk is offline");
-			await dependencies(load.slug);
+			await Promise.all([dependencies(load.slug), load.formName && orderDocument(load)]);
 			if (latest !== load) throw superseded;
 		}
 		if (load?.isolated) frappe.route_options = load.options;
@@ -389,6 +437,11 @@
 		const load = latest;
 		const page = frappe.container.page;
 		const route = frappe.get_route();
+		if (pending?.formName && matches(pending.slug, route, pending.formName)) {
+			if (page?.querySelector?.(".message-page")) { close(); return; }
+			if (page?.label === targets[pending.slug].doctype) pending.host = page;
+			return;
+		}
 		if (!load || !page || !route || page.label !== (targets[load.slug]?.page ? load.slug : route.join("/"))) return;
 		load.host = page;
 		if (pending === load && matches(load.slug)) {
@@ -398,11 +451,11 @@
 		}
 	});
 	router.on("change", () => {
-		if (pending && !matches(pending.slug)) close();
+		if (pending && !matches(pending.slug, undefined, pending.formName)) close();
 	});
 	window.addEventListener("offline", () => { if (pending) fail(pending); });
 	window.DLPDeskFirstLoad = {
-		track, ownsPage, canRefresh, watchNativeList, pending: () => Boolean(pending),
-		isPending: route => Boolean(pending && matches(pending.slug, route)),
+		track, formReady, ownsPage, canRefresh, watchNativeList, pending: () => Boolean(pending),
+		isPending: route => Boolean(pending && matches(pending.slug, route, pending.formName)),
 	};
 })();

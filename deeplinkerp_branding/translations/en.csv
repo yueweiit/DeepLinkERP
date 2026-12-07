@@ -769,6 +769,7 @@ ai 助手,ai assistant
 差额（舍入后 - 精确）,Difference (after rounding - exact)
 已上传,Uploaded
 已交付,Delivered
+部分交付,Partially delivered
 已付,Paid
 已付 / 核销,Paid / Reconciliation
 已付款,paid
@@ -808,6 +809,11 @@ ai 助手,ai assistant
 已收货%,Received%
 已收齐,Already collected
 已放行生产,Released for production
+财务已放行,Approved by finance
+正在核对冲销状态，请稍候。,Checking reversal status. Please wait.
+已出库,Fully dispatched
+部分出库,Partially dispatched
+找不到这张单据。,Document not found.
 已暂停,Suspended
 已有付款历史尚未定位原出纳主单，请先同步并核对,There is already payment history and the original cashier master order has not been located. Please synchronize and check first.
 已有付款草稿，请核对金额、账户与采购引用后选择继续处理。,"There is a payment draft. Please check the amount, account and purchase reference before choosing to continue processing."

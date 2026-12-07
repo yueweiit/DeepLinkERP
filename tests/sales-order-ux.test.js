@@ -50,6 +50,24 @@ test("expanded rows show a compact item card with totals and only informative op
 	assert.equal(grid.inlineItemTable({ ...detail, item_fields: [] }), "<p>无权查看产品明细</p>");
 });
 
+test("posted quantities win over the production milestone across list, summary and payment detail", () => {
+	const doc = { name: "SO-1", status: "To Deliver and Bill", docstatus: 1, custom_process_status: "Pending Production", dlp_supplier_delivery: false };
+	for (const [qty, label] of [[0, "生产已放行"], [0.095238, "部分出库"], [50, "部分出库"], [99.9999, "部分出库"], [100, "已出库"], [102, "已出库"]]) {
+		const header = { ...doc, per_delivered: qty };
+		assert.equal(status.businessState(header).label, label);
+		assert.ok(grid.renderValue("dlp_business_state", header, {}).includes(label));
+		assert.ok(overview.overviewSpec(header).tags.some(tag => tag?.label === label));
+		assert.ok(grid.detailsHTML({ header, items: [], item_fields: [] }).includes(label));
+	}
+	assert.equal(status.businessState({ ...doc, status: "Closed", per_delivered: 100 }).label, "已关闭");
+	assert.equal(status.businessState({ ...doc, per_delivered: 100, dlp_supplier_delivery: true }).label, "已交付");
+	assert.equal(status.businessState({ ...doc, per_delivered: 50, dlp_supplier_delivery: undefined }).label, "部分交付");
+	assert.match(overview.overviewHTML({ ...doc, per_delivered: 0.095238 }), />0\.1%<small>/);
+	assert.match(overview.overviewHTML({ ...doc, per_delivered: 99.9999 }), />&gt;99\.99%<small>/);
+	assert.equal(status.businessState({ ...doc, status: "On Hold", per_delivered: 45 }).label, "已暂停");
+	assert.equal(status.businessState({ ...doc, per_delivered: 0, custom_process_status: "Partially Delivered" }).label, "待交付及开票");
+});
+
 test("list cells render colored states and delivery countdown without changing other dates", () => {
 	const render = (field, doc) => grid.renderValue(field, doc, { translate: text => text, date: value => `D:${value}` });
 	assert.equal(render("dlp_business_state", { status: "To Deliver and Bill", custom_process_status: "Deliverable" }), '<span class="dlp-sales-state dlp-sales-tone-success">可发货</span>');
@@ -64,8 +82,8 @@ test("order overview summarizes amounts, progress and references from the loaded
 	const doc = { customer_name: "Arabe <shop>", custom_crm_order_no: "ORD-1", transaction_date: "2026-12-03", delivery_date: "2026-12-08", status: "To Deliver and Bill", docstatus: 1, custom_process_status: "Pending Production", currency: "MXN", grand_total: 95160, advance_paid: 28548, per_delivered: 40, per_billed: 0, total_qty: 4760, items: [{}, {}, {}], custom_remark: "Ship by air" };
 	const html = overview.overviewHTML(doc, { today: "2026-12-07", money: (value, currency) => `${currency} ${value}`, date: value => value });
 	assert.match(html, /<h3 title="Arabe &lt;shop&gt;">Arabe &lt;shop&gt;<\/h3>/);
-	assert.match(html, /dlp-sales-tone-info">生产已放行/);
-	assert.match(html, /dlp-sales-tone-success">已放行生产/);
+	assert.match(html, /dlp-sales-tone-info">部分交付/);
+	assert.match(html, /dlp-sales-tone-success">财务已放行/);
 	assert.match(html, /订单金额<\/span><strong>MXN 95160/);
 	assert.match(html, /已收预付<\/span><strong>MXN 28548/);
 	assert.match(html, /dlp-doc-overview-due"><span>待收金额<\/span><strong>MXN 66612/);

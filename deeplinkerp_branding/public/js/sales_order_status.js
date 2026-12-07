@@ -5,7 +5,7 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function (root) {
 	"use strict";
 	const financialGroups = { pending: ["Pending Deposit Confirmation", "Deposit Confirmation Processing"], approved: ["Pending Production", "Pending Final Payment", "Deliverable", "Partially Delivered", "Completed"], rejected: ["Rejected"] };
-	const financialLabels = { pending: "待财务审核", approved: "已放行生产", rejected: "已驳回" };
+	const financialLabels = { pending: "待财务审核", approved: "财务已放行", rejected: "已驳回" };
 	const statusLabels = { "Pending Confirmation": "待确认", "Pending Deposit Confirmation": "待财务放行", "Deposit Confirmation Processing": "CRM/MES 同步中", "Pending Production": "生产已放行", "Pending Final Payment": "待尾款确认", "Deliverable": "可发货", "Partially Delivered": "部分发货", "Completed": "已完成", "Rejected": "已驳回", "Cancelled": "已取消", "Closed": "已关闭" };
 	const orderStatusLabels = { Draft: "草稿", "To Deliver and Bill": "待交付及开票", "To Bill": "待开票", "To Deliver": "待交付", Completed: "已完成", Cancelled: "已取消", Closed: "已关闭", "On Hold": "已暂停" };
 	const processTones = { "Pending Confirmation": "warning", "Pending Deposit Confirmation": "warning", "Deposit Confirmation Processing": "info", "Pending Production": "info", "Pending Final Payment": "warning", "Deliverable": "success", "Partially Delivered": "info", "Completed": "success", "Rejected": "danger", "Cancelled": "muted", "Closed": "muted" };
@@ -20,7 +20,20 @@
 
 	function businessState(doc) {
 		if (doc.status === "Cancelled" && doc.custom_process_status === "Rejected") return { label: "已驳回", tone: "danger" };
-		if (TERMINAL.includes(doc.status) || !statusLabels[doc.custom_process_status]) return { label: orderStatusLabels[doc.status] || doc.status || "—", tone: orderTones[doc.status] || "muted" };
+		const native = { label: orderStatusLabels[doc.status] || doc.status || "—", tone: orderTones[doc.status] || "muted" };
+		if (doc.docstatus === 2) return { label: "已取消", tone: "muted" };
+		if (doc.docstatus === 0) return { label: "草稿", tone: "muted" };
+		if (TERMINAL.includes(doc.status)) return native;
+		if (doc.custom_process_status === "Rejected") return { label: "已驳回", tone: "danger" };
+		// ERPNext updates this percentage from posted fulfillment, including reversals.
+		const delivered = Number(doc.per_delivered);
+		if (Number.isFinite(delivered)) {
+			const direct = doc.dlp_supplier_delivery ?? (doc.items?.length && doc.items.every(row => "delivered_by_supplier" in row)
+				? doc.items.some(row => Number(row.delivered_by_supplier) === 1) : undefined);
+			if (delivered >= 100) return { label: direct === false ? "已出库" : "已交付", tone: "success" };
+			if (delivered > 0) return { label: direct === false ? "部分出库" : "部分交付", tone: "info" };
+		}
+		if (["Partially Delivered", "Completed"].includes(doc.custom_process_status) || !statusLabels[doc.custom_process_status]) return native;
 		return { label: statusLabels[doc.custom_process_status], tone: processTones[doc.custom_process_status] || "info" };
 	}
 

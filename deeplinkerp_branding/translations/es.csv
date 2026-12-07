@@ -89,6 +89,7 @@ ERP 客户编码,Código del cliente en ERP
 数量,Cantidad
 列设置,Columnas
 已交付,Entregado
+部分交付,Entrega parcial
 待尾款确认,Pendiente de liquidar saldo
 品目编码,Código del artículo
 品项名,Artículo
@@ -143,6 +144,11 @@ CRM / ERP 订单号,Pedido CRM / ERP
 待财务审核,Pendiente de aprobación
 Pending financial approval,Por aprobar
 已放行生产,Producción autorizada
+财务已放行,Autorizado por finanzas
+正在核对冲销状态，请稍候。,Verificando el estado de la reversión. Espera un momento.
+已出库,Despacho completo
+部分出库,Despacho parcial
+找不到这张单据。,No se encontró este documento.
 财务审核状态,Aprobación financiera
 全部审核状态,Todos los estados
 交付状态,Estado de entrega

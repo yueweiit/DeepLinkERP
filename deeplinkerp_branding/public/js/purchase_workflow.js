@@ -85,7 +85,11 @@
   const generation = frm.dlpWorkflowGeneration = (frm.dlpWorkflowGeneration || 0) + 1;
   layout.wrapper.children(".dlp-purchase-flow").remove();
   layout.page.removeClass("dlp-purchase-native-hidden");
-  if (frm.is_new() || !Array.isArray(doc.items)) return;
+  if (frm.is_new() || !Array.isArray(doc.items)) {
+   root.DLPDeskFirstLoad?.formReady(frm);
+   await reversal;
+   return;
+  }
   const current = () => frm.dlpWorkflowGeneration === generation && frm.doc.name === name && root.cur_frm === frm;
   const title = type === "Purchase Order" ? "订购物料与服务" : type === "Purchase Receipt" ? "入库明细" : "应付明细";
   if (type === "Purchase Order") frm.page.set_title(name);
@@ -105,6 +109,7 @@
   const editRequested = type === "Purchase Order" && requestedEditor === name;
   if (editRequested) requestedEditor = null;
   showNative(frm.is_dirty() || frm.dlpWorkflowNative === name || Boolean(root.location.hash) || (editRequested && doc.docstatus === 0));
+  root.DLPDeskFirstLoad?.formReady(frm);
   toggle.on("click", () => {
    const open = toggle.attr("aria-expanded") !== "true";
    if (!open && frm.is_dirty()) {
@@ -114,10 +119,10 @@
    showNative(open);
   });
   try {
-   const { message } = await root.frappe.call({
+   const [{ message }, verifiedReversal] = await Promise.all([root.frappe.call({
     method: service + "get_document_flow", type: "GET", args: { doctype: type, name }, silent: true,
-   });
-   if (current()) renderFlow(box, doc, type, message, reversal);
+   }), reversal]);
+   if (current()) renderFlow(box, doc, type, message, verifiedReversal);
   } catch {
    if (current()) box.find(".dlp-flow-links").text(t("关联进度不可见，请核对权限或刷新"));
   }

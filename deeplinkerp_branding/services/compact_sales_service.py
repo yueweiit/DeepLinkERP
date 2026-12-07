@@ -7,7 +7,7 @@ from frappe.utils import strip_html
 
 from deeplinkerp_branding.services.purchase_payment_service import _RecordReader, _record_reader, _read, _require_fields
 
-HEADER_FIELDS = {"company", "customer", "customer_name", "custom_crm_order_no", "custom_odt", "title", "contact_display", "contact_mobile", "contact_email", "transaction_date", "delivery_date", "currency", "grand_total", "party_account_currency", "advance_paid", "custom_process_status", "status", "custom_remark", "project", "owner", "creation", "modified", "modified_by"}
+HEADER_FIELDS = {"company", "customer", "customer_name", "custom_crm_order_no", "custom_odt", "title", "contact_display", "contact_mobile", "contact_email", "transaction_date", "delivery_date", "currency", "grand_total", "party_account_currency", "advance_paid", "custom_process_status", "status", "per_delivered", "docstatus", "custom_remark", "project", "owner", "creation", "modified", "modified_by"}
 ITEM_FIELDS = {"idx", "item_code", "item_name", "custom_specifications", "custom_version", "qty", "uom", "rate", "custom_item_tax_amount", "amount", "delivery_date", "description", "custom_product", "warehouse"}
 
 
@@ -24,6 +24,12 @@ def _child_fields():
 		return set(get_permitted_fields("Sales Order Item", parenttype="Sales Order", permission_type="read"))
 	except frappe.PermissionError:
 		return set()
+
+
+def _delivery_source(doc, fields):
+	if "delivered_by_supplier" in fields:
+		return {"dlp_supplier_delivery": any(item.get("delivered_by_supplier") for item in doc.items)}
+	return {}
 
 
 @frappe.whitelist()
@@ -62,6 +68,7 @@ def get_sales_display_details(sales_orders):
 			details = {}
 		for name, doc in docs.items():
 			row = result[name]
+			row.update(_delivery_source(doc, fields))
 			if fields:
 				row["dlp_item_count"] = len(doc.items)
 				row["dlp_product"] = details.get(name, {}).get("product") or (doc.items[0].item_name if doc.items and "item_name" in fields else "")
@@ -87,6 +94,7 @@ def get_sales_order_details(sales_order):
 	header = {field: doc.get(field) for field in HEADER_FIELDS & fields}
 	header["name"] = doc.name
 	item_fields = _child_fields()
+	header.update(_delivery_source(doc, item_fields))
 	items = []
 	for item in doc.items if item_fields else []:
 		row = {field: item.get(field) for field in ITEM_FIELDS & item_fields}

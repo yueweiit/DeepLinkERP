@@ -112,10 +112,10 @@ test('saved sales columns prune obsolete price while keeping version-3 status, o
 
 test('financial grouping uses process state rather than release permission and unknown states show a dash',()=>{
  for(const raw of ['Pending Deposit Confirmation','Deposit Confirmation Processing']) assert.equal(grid.financialLabel(raw),'待财务审核');
- for(const raw of ['Pending Production','Pending Final Payment','Deliverable','Partially Delivered','Completed']) assert.equal(grid.financialLabel(raw),'已放行生产');
+ for(const raw of ['Pending Production','Pending Final Payment','Deliverable','Partially Delivered','Completed']) assert.equal(grid.financialLabel(raw),'财务已放行');
  assert.equal(grid.financialLabel('Rejected'),'已驳回');
  for(const raw of ['Pending Confirmation','Draft','Closed','Cancelled',undefined]) assert.equal(grid.financialLabel(raw),'—');
- assert.match(grid.renderValue('custom_process_status',{custom_process_status:'Pending Production',dlp_finance:{can_release:false}},{translate:x=>x}),/已放行生产/);
+ assert.match(grid.renderValue('custom_process_status',{custom_process_status:'Pending Production',dlp_finance:{can_release:false}},{translate:x=>x}),/财务已放行/);
 });
 
 test('sync warnings stay supplemental to approval and permission denial is never a sync failure',()=>{
@@ -155,7 +155,7 @@ test('mounted configuration defaults to finance without resetting saved columns'
  assert.ok(!f.config.computedFields.includes('dlp_rate'));
  const control=f.config.controls.find(control=>control.fieldname==='financial_status');
  assert.equal(control.permission_field,'custom_process_status');
- assert.deepEqual(JSON.parse(JSON.stringify(f.grid.selectOptions(control,null,x=>x))),[{value:'',label:'全部审核状态'},{value:'pending',label:'待财务审核'},{value:'approved',label:'已放行生产'},{value:'rejected',label:'已驳回'}]);
+ assert.deepEqual(JSON.parse(JSON.stringify(f.grid.selectOptions(control,null,x=>x))),[{value:'',label:'全部审核状态'},{value:'pending',label:'待财务审核'},{value:'approved',label:'财务已放行'},{value:'rejected',label:'已驳回'}]);
  assert.ok(!f.config.controls.some(control=>['status','custom_process_status'].includes(control.fieldname)));
  assert.equal(f.config.purchaseChrome,true,'reuse the native advanced-filter disclosure');
  assert.deepEqual(Array.from(f.config.mainFilterFields),['search','customer','financial_status','from_date','to_date','company']);
@@ -259,7 +259,7 @@ test('Sales export transforms match the selected order and translate only financ
  const options=f.config.exportOptions({fields:['grand_total','custom_process_status','name']});
  assert.deepEqual(Object.keys(options.columnTransforms),['3']);
  assert.equal(options.columnTransforms[3].header,'财务审核状态');
- assert.equal(options.columnTransforms[3].value('Completed'),'已放行生产');
+ assert.equal(options.columnTransforms[3].value('Completed'),'财务已放行');
  assert.equal(options.columnTransforms[3].value('Cancelled'),'—');
  assert.deepEqual(Object.keys(f.config.exportOptions({fields:['name','grand_total']}).columnTransforms),[]);
 });

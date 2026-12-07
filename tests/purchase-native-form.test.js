@@ -156,6 +156,12 @@ test("pending form state and late save responses belong only to their document i
 	h.root.frappe.msgprint = () => {};
 	frm.dlpReversal = { stage: "waiting_inventory" };
 	frm.dlpReversalIdentity = { doctype: "Purchase Receipt", name: "PR-OLD" };
+	frm.dlpReversalChecking = true;
+	frm.dlpReversal = null;
+	h.root.frappe.ui.form.save(frm, "Submit", () => {});
+	assert.equal(h.calls.length, 0, "pending reversal check cannot be bypassed from the native form");
+	frm.dlpReversalChecking = false;
+	frm.dlpReversal = { stage: "waiting_inventory" };
 	h.root.frappe.ui.form.save(frm, "cancel", () => {});
 	assert.equal(h.calls.length, 0, "current cancelled form remains blocked");
 	frm.doc.name = "new-purchase-receipt-b";

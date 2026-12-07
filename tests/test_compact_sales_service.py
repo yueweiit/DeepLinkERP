@@ -103,6 +103,13 @@ class SalesSummaryTests(unittest.TestCase):
 					self.assertNotIn("dlp_uom", row)
 					self.assertNotIn("dlp_multiple_units", row)
 
+	def test_delivery_source_never_infers_a_warehouse_when_source_permission_is_missing(self):
+		doc = NativeRow(items=[NativeRow(delivered_by_supplier=0), NativeRow(delivered_by_supplier=1)])
+		self.assertEqual(self.sales._delivery_source(doc, set()), {})
+		self.assertTrue(self.sales._delivery_source(doc, {"delivered_by_supplier"})["dlp_supplier_delivery"])
+		doc.items.pop()
+		self.assertFalse(self.sales._delivery_source(doc, {"delivered_by_supplier"})["dlp_supplier_delivery"])
+
 	def test_quantity_is_absent_when_native_qty_permission_is_denied(self):
 		for fields in ({"uom", "rate", "item_name"}, {"item_name"}, set()):
 			with self.subTest(fields=fields):

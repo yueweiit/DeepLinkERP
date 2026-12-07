@@ -40,8 +40,11 @@
 		return state?.label ? `<span class="dlp-sales-state dlp-sales-tone-${esc(state.tone || "muted")}">${esc(t(state.label))}</span>` : "";
 	}
 
-	function progressHTML(value, note = "") {
-		return `<span class="dlp-doc-overview-progress" style="--dlp-progress:${percent(value)}"></span>${percent(value)}${note ? `<small>${note}</small>` : ""}`;
+	function progressHTML(value, note = "", precise = false) {
+		const amount = Math.min(Math.max(Number(value) || 0, 0), 100);
+		const label = !precise ? percent(value) : amount > 0 && amount < 0.01 ? "&lt;0.01%" :
+			amount > 99.99 && amount < 100 ? "&gt;99.99%" : Number(amount.toFixed(2)) + "%";
+		return `<span class="dlp-doc-overview-progress" style="--dlp-progress:${amount}%"></span>${label}${note ? `<small>${note}</small>` : ""}`;
 	}
 
 	// refs and metric values are HTML; callers escape text with `esc` or build it with `docLink`.
