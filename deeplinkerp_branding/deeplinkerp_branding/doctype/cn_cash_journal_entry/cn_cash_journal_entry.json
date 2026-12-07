@@ -1,0 +1,188 @@
+{
+ "doctype": "DocType",
+ "name": "CN Cash Journal Entry",
+ "module": "Deeplinkerp Branding",
+ "custom": 0,
+ "engine": "InnoDB",
+ "autoname": "format:CNCJ-{YYYY}-{#####}",
+ "allow_rename": 0,
+ "is_submittable": 0,
+ "track_changes": 1,
+ "title_field": "summary",
+ "search_fields": "summary,dingtalk_approval_number,company,reference_number",
+ "sort_field": "posting_date",
+ "sort_order": "DESC",
+ "field_order": [
+  "posting_date",
+  "dingtalk_approval_number",
+  "direction",
+  "amount",
+  "summary",
+  "column_break",
+  "company",
+  "currency",
+  "account",
+  "journal_category",
+  "journal_subcategory",
+  "journal_detail",
+  "details_section",
+  "counterparty",
+  "reference_number",
+  "attachment",
+  "remarks",
+  "import_key",
+  "source_book",
+  "source_order",
+  "oa_match_source",
+  "oa_match_key",
+  "oa_match_rejected_key"
+ ],
+ "fields": [
+  {
+   "fieldname": "posting_date",
+   "fieldtype": "Date",
+   "label": "Transaction Date",
+   "default": "Today",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "dingtalk_approval_number",
+   "fieldtype": "Data",
+   "label": "DingTalk Approval Number",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "direction",
+   "fieldtype": "Select",
+   "label": "Receipt or Payment",
+   "options": "\nincome\nexpense",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "amount",
+   "fieldtype": "Currency",
+   "label": "Amount",
+   "options": "currency",
+   "precision": "2",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "summary",
+   "fieldtype": "Small Text",
+   "label": "Journal Description",
+   "reqd": 0,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "remember_last_selected_value": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Currency",
+   "read_only": 0,
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "Amounts are recorded in the selected currency without conversion.",
+   "options": "Currency",
+   "default": "CNY"
+  },
+  {
+   "fieldname": "details_section",
+   "fieldtype": "Section Break",
+   "label": "Additional Details",
+   "description": "Manually recorded receipts and payments. Saving does not create accounting entries or update OA payment statistics."
+  },
+  {
+   "fieldname": "counterparty",
+   "fieldtype": "Data",
+   "label": "Counterparty"
+  },
+  {
+   "fieldname": "reference_number",
+   "fieldtype": "Data",
+   "label": "Bank Reference or Receipt Number"
+  },
+  {
+   "fieldname": "attachment",
+   "fieldtype": "Attach",
+   "label": "Supporting Document"
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Journal Notes"
+  },
+  {
+   "fieldname": "account",
+   "fieldtype": "Link",
+   "label": "Cash or Bank Account",
+   "options": "Account",
+   "reqd": 0,
+   "in_list_view": 0,
+   "in_standard_filter": 0,
+   "search_index": 1,
+   "description": "Choose an enabled cash or bank account belonging to the selected company."
+  },
+  {"fieldname":"journal_category","fieldtype":"Data","label":"Journal Category"},
+  {"fieldname":"journal_subcategory","fieldtype":"Data","label":"Journal Subcategory"},
+  {"fieldname":"journal_detail","fieldtype":"Data","label":"Journal Detail Category"},
+  {"fieldname":"import_key","fieldtype":"Data","label":"Source Row Key","unique":1,"hidden":1,"read_only":1,"no_copy":1},
+  {"fieldname":"source_book","fieldtype":"Data","label":"Source Book","search_index":1,"hidden":1,"read_only":1,"no_copy":1},
+  {"fieldname":"source_order","fieldtype":"Int","label":"Source Row Order","hidden":1,"read_only":1,"no_copy":1},
+  {"fieldname":"oa_match_source","fieldtype":"Link","options":"Operating Expense Source","label":"Matched Approval Source","search_index":1,"ignore_user_permissions":1,"permlevel":1,"hidden":1,"read_only":1,"no_copy":1},
+  {"fieldname":"oa_match_key","fieldtype":"Data","label":"Matched Payment Key","unique":1,"permlevel":1,"hidden":1,"read_only":1,"no_copy":1},
+  {"fieldname":"oa_match_rejected_key","fieldtype":"Data","label":"Rejected Payment Match Key","permlevel":1,"hidden":1,"read_only":1,"no_copy":1}
+ ],
+ "permissions": [
+  {
+   "role": "Accounts User",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "Accounts Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "report": 1,
+   "export": 1
+  }
+ ]
+}

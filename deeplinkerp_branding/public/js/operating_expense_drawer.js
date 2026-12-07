@@ -4,7 +4,7 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function (root) {
 	"use strict";
 	const API = "deeplinkerp_branding.services.operating_expenses.";
-	const t = (value) => (root.__ || ((text) => text))(value);
+	const t = (value, args = []) => String((root.__ || (text => text))(value)).replace(/\{(\d+)\}/g, (_, i) => args[i] ?? "");
 	const clone = (value) => JSON.parse(JSON.stringify(value));
 	const esc = (value) =>
 		String(value ?? "").replace(
@@ -502,7 +502,7 @@
 		root.DeepLinkERPPurchasePayments?.nativeAction("Journal Entry", name, label) ||
 		`<button type="button" class="btn btn-default btn-xs dlp-native-document" data-doctype="Journal Entry" data-name="${esc(
 			name
-		)}">${esc(label)}</button>`;
+		)}">${esc(t(label))}</button>`;
 	const journalState = (value) =>
 		t(value === 0 ? "草稿 · 未记账" : value === 1 ? "关联已记账" : "已取消 · 需复核");
 	function sourceHTML(detail) {
@@ -518,7 +518,7 @@
 		return `${hero}<section class="dlp-operating-section" data-operating-pane="request"><div class="dlp-operating-facts">${fact("法律公司",detail.company)}${fact("收款人",s.payee_name)}${fact("申请日期",s.request_date)}${fact("申请人",s.applicant)}</div><details class="dlp-operating-advanced"><summary>${esc(t("原始来源信息"))}</summary><div class="dlp-operating-facts">${fact(
 			"申请编号",
 			s.source_id
-		)}${fact("原始审批编号", s.approval_no)}${fact("原始钉钉实例编号", s.dingding_id)}${fact("原始来源请求编号", s.source_request_id)}${fact("原始申请类型", s.application_type_raw)}${fact("来源版本", s.version)}${fact("来源公司", s.source_company)}${fact("来源归档表", s.source_sheet)}${fact("当前来源金额", `${money(s.amount)} ${s.currency || t("币种未明确")}`)}${fact("原始批准金额", s.original_source_amount == null ? "—" : `${money(s.original_source_amount)} ${s.original_source_currency || t("币种未明确")}`)}${fact("出纳已付", `${money(s.paid_amount)} ${s.currency || ""}`)}${fact("出纳待付", `${money(s.pending_amount)} ${s.currency || ""}`)}${fact("付款状态", s.source_status)}${fact("出纳原付款状态", s.cashier_reported_payment_status)}</div><p>${original ? `<a href="${esc(original.mobile_url)}" target="_blank" rel="noopener noreferrer">${esc(t("网页原单链接"))}</a> · ` : ""}<a href="https://payment.yueweiportal.com/" target="_blank" rel="noopener noreferrer">${esc(t("请款网站"))}</a></p></details></section>
+		)}${fact("原始审批编号", s.approval_no)}${fact("原始钉钉实例编号", s.dingding_id)}${fact("原始来源请求编号", s.source_request_id)}${fact("原始申请类型", s.application_type_raw)}${fact("来源版本", s.version)}${fact("来源公司", s.source_company)}${fact("来源归档表", s.source_sheet)}${fact("当前来源金额", `${money(s.amount)} ${s.currency || t("币种未明确")}`)}${fact("原始批准金额", s.original_source_amount == null ? "—" : `${money(s.original_source_amount)} ${s.original_source_currency || t("币种未明确")}`)}${fact("累计已付", `${money(s.paid_amount)} ${s.currency || ""}`)}${fact("剩余待付", `${money(s.pending_amount)} ${s.currency || ""}`)}${fact("付款状态", s.source_status)}${s.cashier_reported_payment_status ? fact("出纳原付款状态", s.cashier_reported_payment_status) : ""}</div><p>${original ? `<a href="${esc(original.mobile_url)}" target="_blank" rel="noopener noreferrer">${esc(t("网页原单链接"))}</a>` : ""}</p></details></section>
 		<section class="dlp-operating-section" data-operating-pane="approvals"><div class="dlp-operating-timeline-holder"></div><details class="dlp-operating-advanced"><summary>${esc(
 			t("来源审批与待处理问题")
 		)}</summary><p class="${s.approvals?.eligibility === "eligible" ? "text-success" : "text-warning"}">${esc(root.DeepLinkERPOperatingExpenses.approvalLabel(s.approvals?.eligibility))}</p><div class="dlp-operating-facts">${Object.entries(
@@ -548,7 +548,7 @@
 				)}</div></details>${detail.issues ? `<p class="text-warning">${display(detail.issues)}</p>` : ""}${detail.mapping_issue ? `<p class="text-warning">${display(detail.mapping_issue)}</p>` : ""}</section>
 		<section class="dlp-operating-section" data-operating-pane="request"><strong>${esc(
 			t("来源附件")
-		)}</strong>${(s.attachments || []).map((file) => `<p class="dlp-operating-proof"><button type="button" class="btn btn-link dlp-operating-download" data-attachment="${esc(file.source_id)}">${display(file.filename)}</button> · ${esc(t(file.payment_source_id ? "实际付款附件" : "申请附件"))} ${display(file.payment_source_id)} · ${esc(t("版本"))} ${display(file.version)}</p>`).join("") || `<p>${esc(t("暂无附件"))}</p>`}</section>
+		)}</strong>${(s.attachments || []).map((file) => `<p class="dlp-operating-proof"><button type="button" class="btn btn-link dlp-operating-download" data-attachment="${esc(file.source_id)}">${display(file.filename)}</button> · ${esc(t(file.payment_source_id ? "实际付款附件" : "申请附件"))} ${display(file.payment_source_id)}${file.content_quality === "preview" ? ` · ${esc(t("预览件"))}` : file.content_quality === "unknown" ? ` · ${esc(t("文件质量待核对"))}` : ""} · ${esc(t("版本"))} ${display(file.version)}</p>`).join("") || `<p>${esc(t("暂无附件"))}</p>`}</section>
 		<section class="dlp-operating-section" data-operating-pane="payments"><div class="dlp-operating-payment-heading"><strong>${esc(t("付款明细"))}</strong><div class="dlp-operating-register"></div></div><div class="dlp-operating-local-payments"></div><div class="dlp-operating-history-payments">${(s.payments || []).filter(p=>p.source_type!=="erp").map((p,index) => `<article class="dlp-operating-payment-card"><strong>${esc(t("第"))} ${index+1} ${esc(t("笔"))} · ${money(p.amount)} ${display(p.currency)}</strong><p>${display(p.payment_date)} · ${display(p.payer)}</p><p>${esc(t("来源：历史付款"))} · ${display(p.evidence_status)}</p><details class="dlp-operating-advanced"><summary>${esc(t("实际付款证据"))}</summary><p>${display(p.source_id)} · ${display(p.bank_reference)}</p><p>${display(p.remark)}</p></details></article>`).join("") || `<p class="text-muted">${esc(t("尚无历史付款证据"))}</p>`}</div></section>
 		<section class="dlp-operating-section" data-operating-pane="vouchers"><strong>${esc(
 			t("原生凭证关联与历史")
@@ -670,7 +670,7 @@
 					{ value: "payment", label: t("付款申请") },
 					{ value: "reimbursement", label: t("费用报销") },
 				],
-				label: "明确申请类型",
+				label: t("明确申请类型"),
 				reqd: 1,
 			});
 		defs.find((df) => df.fieldname === "recognition_mode").options = [
@@ -906,13 +906,17 @@
 		}
 		async function render(detail) {
 			const load = drawer.loadId;
+			const companyNeedsReview = detail.company_review_state
+				? detail.company_review_state !== "confirmed"
+				: !detail.company || /法律公司映射已(?:变更|移除)/.test(detail.issues || "");
+			const companyReviewLocked = Boolean(detail.company_review_locked);
 			drawer.paymentDirty = null;
 			shared.disposeControls(drawer.controls);
 			drawer.actions = [];
 			existingJE = "";
 			const content = `${sourceHTML(detail)}${
-				!detail.company && isManager()
-					? '<section class="dlp-operating-section"><div class="dlp-operating-company"></div><div class="dlp-operating-company-actions dlp-operating-actions"></div></section>'
+				companyNeedsReview && isManager()
+					? `<section class="dlp-operating-section">${companyReviewLocked ? `<p class="text-warning">${esc(t("已有财务确认，无法在此修改法律公司；请由财务核查历史归属与映射。"))}</p>` : detail.company ? `<p class="text-warning">${esc(t("历史法律公司归属待复核；已有财务确认的记录不能改动公司。"))}</p>` : ""}${companyReviewLocked ? "" : '<div class="dlp-operating-company"></div><div class="dlp-operating-company-actions dlp-operating-actions"></div>'}</section>`
 					: ""
 			}<details class="dlp-operating-section dlp-operating-advanced" data-operating-pane="vouchers"><summary>${esc(t("会计与高级设置"))}</summary>${
 				!eligible()
@@ -951,8 +955,8 @@
 			action(drawer, footer, "刷新抽屉", async () => {
 				if (await drawer.beforeClose()) return w.load();
 			});
-			if (!detail.company && isManager()) {
-				let company = "";
+			if (companyNeedsReview && !companyReviewLocked && isManager()) {
+				let company = detail.company || "";
 				const control = await makeControl(
 					drawer,
 					drawer.panel.find(".dlp-operating-company"),
@@ -960,10 +964,10 @@
 						fieldname: "legal_company",
 						fieldtype: "Link",
 						options: "Company",
-						label: "明确法律公司",
+						label: t(detail.company ? "重新确认法律公司" : "明确法律公司"),
 						reqd: 1,
 					},
-					"",
+					detail.company || "",
 					(value) => {
 						company = value;
 						w.invalidate();
@@ -973,7 +977,7 @@
 				action(
 					drawer,
 					drawer.panel.find(".dlp-operating-company-actions"),
-					"保存法律公司",
+						detail.company ? "重新确认法律公司" : "保存法律公司",
 					async () => {
 						const result = await w.saveCompany(company);
 						if (result && drawer.alive()) {
@@ -1149,7 +1153,7 @@
 					fieldname: "existing_journal",
 					fieldtype: "Link",
 					options: "Journal Entry",
-					label: "选择已有原生凭证",
+					label: t("选择已有原生凭证"),
 					read_only: !eligible() || hasPostedRecognition(detail),
 				},
 				"",
@@ -1355,6 +1359,7 @@
 		let revision = 0,
 			savedRevision = 0,
 			rows = [],
+			templates = [],
 			confirmed = false,
 			previewRevision = null;
 		const state = () => {
@@ -1364,17 +1369,20 @@
 			w.settings = Object.fromEntries(
 				[
 					"enabled",
-					"token_configured",
 					"company_mappings",
+					"approval_templates",
+					"config_version",
+					"business_timezone",
+					"source_mode",
 					"source_url",
 					"last_sync_at",
 					"last_error",
 				].map((field) => [field, settings[field]])
 			);
+			templates = clone(settings.approval_templates || []);
 			rows = Object.entries(settings.company_mappings || {}).map(
 				([source_company, company]) => ({ source_company, company })
 			);
-			w.token = "";
 			revision++;
 			savedRevision = revision;
 			w.invalidate();
@@ -1383,13 +1391,14 @@
 			if (!isManager()) throw new Error(t("仅系统管理员可管理同步"));
 			return uiTask(drawer, fn);
 		}
-		async function saveValues(mappings, token) {
+		async function saveValues(mappings, templateRows = templates) {
 			const start = revision;
 			w.invalidate();
 			return task(async (current) => {
 				const result = await call("save_sync_settings", {
 					company_mappings: JSON.stringify(mappings),
-					...(token ? { api_token: token } : {}),
+					...(w.settings.approval_templates ? {approval_templates:JSON.stringify(templateRows)} : {}),
+					...(w.settings.config_version ? {expected_config_version:w.settings.config_version} : {}),
 				});
 				if (!current() || start !== revision) return;
 				reset(result);
@@ -1400,10 +1409,16 @@
 		}
 		const w = {
 			settings: null,
-			token: "",
 			previewResult: null,
 			get rows() {
 				return clone(rows);
+			},
+			get templates() { return clone(templates); },
+			setTemplates(values) {
+				const next = values.map(({enabled, template_name, process_code}) => ({enabled:boolean(enabled) ? 1 : 0, template_name, process_code}));
+				if (JSON.stringify(next) === JSON.stringify(templates)) return;
+				templates = clone(next);
+				this.changed();
 			},
 			dirty: () => revision !== savedRevision,
 			invalidate() {
@@ -1424,19 +1439,13 @@
 				rows[index][field] = next;
 				this.changed();
 			},
-			addMap() {
+			addMap(company = "") {
 				if (rows.length >= 200) throw new Error(t("最多 200 行公司映射"));
-				rows.push({ source_company: "", company: "" });
+				rows.push({ source_company: "", company });
 				this.changed();
 			},
 			removeMap(index) {
 				rows.splice(index, 1);
-				this.changed();
-			},
-			touchToken(value) {
-				const next = String(value ?? "");
-				if (this.token === next) return;
-				this.token = next;
 				this.changed();
 			},
 			confirm(value) {
@@ -1468,16 +1477,16 @@
 						);
 					mappings[row.source_company] = row.company;
 				}
-				return saveValues(mappings, this.token);
+				return saveValues(mappings);
 			},
 			disable() {
-				return saveValues(this.settings.company_mappings || {}, "");
+				return saveValues(this.settings.company_mappings || {}, this.settings.approval_templates || []);
 			},
 			canPreview() {
-				return Boolean(this.settings?.token_configured && !this.dirty());
+				return Boolean(this.settings?.source_mode === "oa" && !this.dirty());
 			},
 			async preview() {
-				if (!this.canPreview()) throw new Error(t("请先保存公司映射和同步密钥，再预览"));
+				if (!this.canPreview()) throw new Error(t("请先保存当前同步设置，再预览"));
 				const start = revision;
 				this.invalidate();
 				return task(async (current) => {
@@ -1503,7 +1512,7 @@
 			},
 			async enable() {
 				if (!this.canEnable())
-					throw new Error(t("请先取得当前同步预览并明确确认法律公司映射"));
+					throw new Error(t("请先取得当前同步预览并确认待核对来源处理方式"));
 				const start = revision,
 					fingerprint = this.previewResult.preview_fingerprint;
 				return task(async (current) => {
@@ -1516,7 +1525,7 @@
 				});
 			},
 			canSync() {
-				return Boolean(this.settings?.enabled && !this.dirty());
+				return Boolean(this.settings?.source_mode === "oa" && this.settings?.enabled && !this.dirty());
 			},
 			async sync() {
 				if (!this.canSync()) throw new Error(t("同步尚未启用，或设置存在未保存修改"));
@@ -1532,15 +1541,19 @@
 		};
 		return w;
 	}
-	async function openSettings(onRefresh = () => {}) {
+	async function openSettings(onRefresh = () => {}, mode = "settings") {
 		if (!isManager()) throw new Error(t("仅系统管理员可管理同步"));
-		const drawer = root.DeepLinkERPPurchasePayments.createDrawer(t("运营支出同步设置"), true);
+		const drawer = root.DeepLinkERPOperatingExpenseSettings.createDialog(
+			t(mode === "sync" ? "Operating Expense Synchronization" : "运营支出同步设置")
+		);
 		if (!drawer) return;
 		configureDrawer(drawer);
 		let w,
 			confirmControl,
+			templateControl,
 			lastSync = "";
 		function paintPreview(result) {
+			const pendingCompanyCount = result.sources.filter((source) => !source.company).length;
 			const fields = [
 				"source_id",
 				"application_type",
@@ -1549,10 +1562,10 @@
 				"company",
 			];
 			drawer.panel.find(".dlp-operating-sync-preview").html(
-				`<p>${esc(t("请核对来源类型、来源法律标识与 ERP 法律公司。"))}</p>${
+				`<p>${esc(t("请核对来源类型、来源法律标识与 ERP 法律公司。"))}</p><p class="text-warning">${esc(t("当前预览 {0} 条，法律公司待核对 {1} 条。未映射来源仅导入待核对缓存，确认公司前不能办理财务业务。", [result.sources.length, pendingCompanyCount]))}</p>${
 					result.has_more
 						? `<p class="text-warning">${esc(
-								t("仅预览前 100 条，来源还有更多记录。")
+								t("当前仅预览首批来源，后续分页可能还有待核对记录。")
 						  )}</p>`
 						: ""
 				}<div class="dlp-operating-table-wrap"><table class="table table-bordered"><thead><tr>${[
@@ -1587,59 +1600,69 @@
 			confirmControl?.set_value(0);
 			drawer.panel.find(".dlp-operating-sync-confirm").show();
 		}
+		function statusHTML(settings) {
+			const modeLabel = settings.source_mode === "oa" ? t("OA 审批接口") : t("未返回，请核对部署版本");
+			return `<section class="dlp-operating-section"><div class="dlp-operating-facts">
+				<div>${esc(t("同步状态"))} · ${esc(t(settings.enabled ? "已启用" : "未启用"))}</div>
+				<div>${esc(t("当前来源模式"))} · ${esc(modeLabel)}</div>
+				<div>${esc(t("OA 审批接口地址"))} · ${display(settings.source_url || "—")}</div>
+				<div>${esc(t("上次同步"))} · ${display(settings.last_sync_at)}</div>
+				<div>${esc(t("Business Timezone"))} · ${display(settings.business_timezone || "Asia/Shanghai")}</div>
+			</div>${settings.last_error ? `<p class="text-warning">${display(settings.last_error)}</p>` : ""}</section>`;
+		}
 		async function renderSettings() {
 			drawer.operatingControlGeneration = (drawer.operatingControlGeneration || 0) + 1;
-			const load = drawer.loadId,
-				settings = w.settings;
+			const load = drawer.loadId, settings = w.settings;
 			root.DeepLinkERPPurchasePayments.disposeControls(drawer.controls);
 			drawer.actions = [];
 			confirmControl = null;
-			drawer.panel
-				.find(".dlp-payment-body")
-				.html(
-					`<section class="dlp-operating-section"><div class="dlp-operating-facts"><div>${esc(
-						t("同步状态")
-					)} · ${esc(t(settings.enabled ? "已启用" : "未启用"))}</div><div>${esc(
-						t("同步密钥")
-					)} · ${esc(
-						t(settings.token_configured ? "已配置" : "未配置")
-					)}</div><div>${esc(t("固定来源"))} · ${display(
-						settings.source_url || "https://payment.yueweiportal.com"
-					)}</div><div>${esc(t("上次同步"))} · ${display(
-						settings.last_sync_at
-					)}</div></div>${
-						settings.last_error
-							? `<p class="text-warning">${display(settings.last_error)}</p>`
-							: ""
-					}<p class="text-muted">${esc(
-						t("保存设置会停用同步，并使已有同步预览失效。密钥留空则保留原密钥。")
-					)}</p><div class="dlp-operating-token"></div></section><section class="dlp-operating-section"><strong>${esc(
-						t("来源法律标识 → ERP 法律公司")
-					)}</strong><p class="text-muted">${esc(
-						t("业务单元和归档表不代表法律公司，请明确映射。")
-					)}</p><div class="dlp-operating-table-wrap"><table class="table table-bordered"><thead><tr><th>${esc(
-						t("来源法律标识")
-					)}</th><th>${esc(t("法律公司"))}</th><th>${esc(
-						t("操作")
-					)}</th></tr></thead><tbody class="dlp-operating-company-maps"></tbody></table></div><div class="dlp-operating-map-actions dlp-operating-actions"></div></section><div class="dlp-operating-settings-actions dlp-operating-actions"></div><div class="dlp-operating-sync-preview"></div><div class="dlp-operating-sync-confirm"></div><div class="dlp-operating-sync-actions dlp-operating-actions"></div><p class="dlp-operating-sync-result" role="status">${esc(
-						lastSync
-					)}</p><div class="dlp-error text-danger" role="alert"></div>`
-				);
-			const tokenControl = await makeControl(
-				drawer,
-				drawer.panel.find(".dlp-operating-token"),
-				{ fieldname: "api_token", fieldtype: "Password", label: "新的同步密钥（可选）" },
-				w.token,
-				(value) => w.touchToken(value)
+			templateControl = null;
+			drawer.panel.find(".dlp-payment-body").html(
+				`${statusHTML(settings)}<p class="text-muted">${esc(t("Saving settings pauses synchronization. Review and enable the updated configuration in Synchronize Data."))}</p>
+				<section class="dlp-operating-section"><div class="dlp-operating-templates"></div></section>
+				<section class="dlp-operating-section"><strong>${esc(t("Company Historical Names"))}</strong>
+				<p class="text-muted">${esc(t("业务单元和归档表不代表法律公司，请明确映射。"))}</p>
+				<div class="dlp-operating-company-groups"></div><div class="dlp-operating-map-actions dlp-operating-actions"></div></section>
+				<div class="dlp-error text-danger" role="alert"></div>`
 			);
-			if (!tokenControl) return;
+
+			if (settings.approval_templates) {
+				templateControl = await makeControl(drawer, drawer.panel.find(".dlp-operating-templates"), {
+					fieldname:"approval_templates", fieldtype:"Table", label:t("Approval Templates"),
+					description:t("CN operating templates accept China payment requests and reimbursements. Disable historical templates instead of deleting them."),
+					in_place_edit:true, data:w.templates,
+					fields:[
+						{fieldname:"enabled", fieldtype:"Check", label:t("Enabled"), in_list_view:1, columns:1, default:1},
+						{fieldname:"template_name", fieldtype:"Data", label:t("Template Name"), in_list_view:1, columns:3, reqd:1},
+						{fieldname:"process_code", fieldtype:"Data", label:t("Process Code"), in_list_view:1, columns:6, reqd:1},
+					],
+				}, w.templates, values => w.setTemplates(values || []));
+				const generation = drawer.operatingControlGeneration;
+				const changed = () => {
+					if (drawer.alive() && load === drawer.loadId && generation === drawer.operatingControlGeneration && templateControl)
+						w.setTemplates(templateControl.get_value() || []);
+				};
+				templateControl?.grid?.wrapper.on("change.cnSync", changed);
+				for (const field of templateControl?.df.fields || []) field.onchange = changed;
+			}
+			const groupHolders = new Map();
+			for (const group of root.DeepLinkERPOperatingExpenseSettings.groups(w.rows)) {
+				const holder = root.$(`<details class="dlp-operating-alias-group" ${group.aliases.some(({row})=>!row.source_company) ? "open" : ""}><summary>${esc(group.company || t("Select Company"))}<span class="text-muted">${esc(t("{0} historical names", [group.aliases.length]))}</span></summary><div class="dlp-operating-table-wrap"><table class="table table-bordered"><thead><tr><th>${esc(t("来源法律标识"))}</th><th>${esc(t("法律公司"))}</th><th>${esc(t("操作"))}</th></tr></thead><tbody></tbody></table></div></details>`).appendTo(drawer.panel.find(".dlp-operating-company-groups"));
+				for (const {index} of group.aliases) groupHolders.set(index, holder.find("tbody"));
+				if (group.company) action(drawer, holder, "Add Historical Name", async () => {
+					w.addMap(group.company);
+					await uiTask(drawer, renderSettings);
+				}, () => w.rows.length < 200);
+			}
 			for (const [index, row] of w.rows.entries()) {
+				// Per-application legal decisions remain owned by the application drawer.
+				if (row.source_company.startsWith("source:")) continue;
 				if (!drawer.alive() || load !== drawer.loadId) return;
 				const holder = root
 					.$(
 						'<tr><td class="dlp-operating-map-source"></td><td class="dlp-operating-map-company"></td><td class="dlp-operating-map-remove"></td></tr>'
 					)
-					.appendTo(drawer.panel.find(".dlp-operating-company-maps"));
+					.appendTo(groupHolders.get(index));
 				for (const [field, type, options, label, selector] of [
 					["source_company", "Data", null, "来源法律标识", ".dlp-operating-map-source"],
 					["company", "Link", "Company", "法律公司", ".dlp-operating-map-company"],
@@ -1674,14 +1697,32 @@
 				},
 				() => w.rows.length < 200
 			);
-			action(
-				drawer,
-				drawer.panel.find(".dlp-operating-settings-actions"),
-				"保存设置并停用同步",
-				() => w.save(),
-				() => true,
-				true
+			drawer.panel.find("footer .dlp-operating-footer").remove();
+			const footer = root.$('<div class="dlp-operating-footer justify-content-end"></div>')
+				.appendTo(drawer.panel.find("footer"));
+			action(drawer, footer, "Save Settings", async () => {
+				if (templateControl) w.setTemplates(templateControl.get_value() || []);
+				const result = await w.save();
+				if (result && drawer.alive()) {
+					root.frappe.show_alert?.({message:t("Settings saved. Continue in Synchronize Data."), indicator:"green"});
+					await onRefresh();
+					await drawer.dialog?.hide();
+				}
+			}, () => true, true);
+			drawer.refreshEligibility();
+		}
+		async function renderSync() {
+			drawer.operatingControlGeneration = (drawer.operatingControlGeneration || 0) + 1;
+			root.DeepLinkERPPurchasePayments.disposeControls(drawer.controls);
+			drawer.actions = [];
+			confirmControl = null;
+			drawer.panel.find(".dlp-payment-body").html(
+				`${statusHTML(w.settings)}<div class="dlp-operating-settings-actions dlp-operating-actions"></div>
+				<div class="dlp-operating-sync-preview"></div><div class="dlp-operating-sync-confirm"></div>
+				<div class="dlp-operating-sync-actions dlp-operating-actions"></div>
+				<p class="dlp-operating-sync-result" role="status">${esc(lastSync)}</p><div class="dlp-error text-danger" role="alert"></div>`
 			);
+
 			action(
 				drawer,
 				drawer.panel.find(".dlp-operating-settings-actions"),
@@ -1702,7 +1743,7 @@
 				{
 					fieldname: "confirm_sync_preview",
 					fieldtype: "Check",
-					label: "我已核对来源类型和法律公司映射，确认启用同步",
+					label: t("我已核对当前预览；未映射来源仅以待核对状态导入，确认启用同步"),
 				},
 				0,
 				(value) => w.confirm(value)
@@ -1714,13 +1755,12 @@
 				drawer.panel.find(".dlp-operating-sync-actions"),
 				"确认启用同步",
 				() => w.enable(),
-				() => w.canEnable(),
-				true
+				() => w.canEnable()
 			);
-			action(
+			const syncButton = action(
 				drawer,
 				drawer.panel.find(".dlp-operating-sync-actions"),
-				"手动同步并刷新",
+				"Synchronize Now",
 				async () => {
 					const result = await w.sync();
 					if (result && drawer.alive()) {
@@ -1728,17 +1768,19 @@
 						await onRefresh();
 					}
 				},
-				() => w.canSync()
+				() => w.canSync(),
+				true
 			);
 			drawer.panel.find("footer .dlp-operating-footer").remove();
 			const footer = root
 				.$('<div class="dlp-operating-footer"></div>')
 				.appendTo(drawer.panel.find("footer"));
-			action(drawer, footer, "刷新设置", () => w.load());
+			action(drawer, footer, "Refresh", () => w.load());
+			syncButton.appendTo(footer);
 			drawer.refreshEligibility();
 		}
 		w = settingsWorkflow(drawer, {
-			onSettings: renderSettings,
+			onSettings: mode === "sync" ? renderSync : renderSettings,
 			onPreview: paintPreview,
 			onState: () => {
 				if (!drawer.alive()) return;
@@ -1792,5 +1834,6 @@
 		downloadAttachment,
 		settingsWorkflow,
 		openSettings,
+		openSync: (onRefresh) => openSettings(onRefresh, "sync"),
 	};
 });

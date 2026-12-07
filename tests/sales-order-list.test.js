@@ -28,6 +28,52 @@ test("detail output escapes source text and only renders permission-filtered ite
  assert.ok(html.includes('0 件'));
 });
 
+test("sales detail offers mapped payment creation only when permitted and labels zero-value orders", () => {
+ const detail={header:{name:'SO-1',grand_total:0,currency:'MXN'},item_fields:[],items:[],can_create_payment_entry:true};
+ const html=grid.detailsHTML(detail);
+ assert.match(html,/dlp-sales-payment-new[^>]*>新增收款<\/button>/);
+ assert.match(html,/订单金额为 0，请先核实销售价格/);
+ assert.match(html,/dlp-sales-receipts-body/);
+ assert.doesNotMatch(grid.detailsHTML({...detail,can_create_payment_entry:false}),/dlp-sales-payment-new/);
+});
+
+test("detail receipts escape identifiers and distinguish draft, submitted and hidden records", () => {
+ const html=grid.receiptsHTML({receipts:[{name:'PE-<bad>',docstatus:0,posting_date:'2026-10-16',allocated_amount:20,currency:'MXN'},{name:'PE-2',docstatus:1,allocated_amount:10,currency:'MXN'}],receipts_complete:true});
+ assert.match(html,/PE-&lt;bad&gt;.*草稿.*20\.00 MXN.*PE-2.*已提交/s);
+ assert.doesNotMatch(html,/<bad>/);
+ assert.match(grid.receiptsHTML({receipts:[],receipts_complete:false}),/暂无关联收款记录.*部分收款记录不可见/s);
+ assert.match(grid.receiptsHTML({reason:'denied'}),/收款记录不可用/);
+});
+
+test("receipt submit action is present only for server-authorized drafts",()=>{
+ const review={receipts:[{name:'PE-1',docstatus:0},{name:'PE-2',docstatus:1}]};
+ assert.doesNotMatch(grid.receiptsHTML(review),/dlp-sales-receipt-submit/);
+ const html=grid.receiptsHTML(review,{'PE-1':{can_submit:true},'PE-2':{can_submit:true}});
+ assert.equal((html.match(/dlp-sales-receipt-submit/g)||[]).length,1);
+ assert.match(html,/dlp-sales-receipt-submit[^>]*data-name="PE-1"/);
+ assert.match(grid.detailsHTML({header:{name:'SO',advance_paid:0},items:[],item_fields:[]}),/data-sales-field="advance_paid"/);
+});
+
+test('late initial receipt reads and errors cannot replace the refreshed submitted state',async()=>{
+ const previous=global.frappe;
+ try {
+  for(const failOld of [false,true]) {
+   const reads=[];
+   global.frappe={call:request=>new Promise((resolve,reject)=>reads.push({request,resolve,reject}))};
+   const body={html(value){this.content=value;},text(value){this.content=value;}};
+   const dialog={$wrapper:{find:()=>body}};
+   const older=grid.loadDetailReceipts(dialog,'SO-1'),newer=grid.loadDetailReceipts(dialog,'SO-1');
+   reads[2].resolve({message:{orders:[{receipts:[{name:'PE-1',docstatus:1,allocated_amount:100,currency:'MXN'}]}]}});
+   reads[3].resolve({message:{}});await newer;
+   const submitted=body.content;assert.match(submitted,/PE-1.*已提交.*100\.00 MXN/);
+   if(failOld)reads[0].reject(new Error('late network failure'));
+   else reads[0].resolve({message:{orders:[{receipts:[]}]}});
+   reads[1].resolve({message:{}});await older;
+   assert.equal(body.content,submitted);
+  }
+ } finally {global.frappe=previous;}
+});
+
 test("main quantity summary renders authorized totals without units and removes the price renderer", () => {
  const render=grid.renderValue;
  for(const [doc,expected] of [[{dlp_quantity:3,dlp_uom:'件'},'3'],[{dlp_quantity:3.75,dlp_multiple_units:true},'3.75'],[{dlp_multiple_units:true},'—'],[{dlp_quantity:0,dlp_uom:'件'},'0']])assert.equal(render("dlp_quantity",doc,{translate:x=>x}),expected);
@@ -80,6 +126,12 @@ test('sync warnings stay supplemental to approval and permission denial is never
  const failed={custom_process_status:'Pending Deposit Confirmation',dlp_finance:{can_release:false,last_confirmation:{user:'finance',creation:'today',status:'Failed'}}};
  assert.match(render('dlp_last_confirmation',failed),/CRM\/MES 同步失败/);
  assert.match(render('dlp_sync',failed),/CRM\/MES 同步失败/);
+ const financeOnly={custom_process_status:'Pending Deposit Confirmation',dlp_finance:{can_release:true,sync_status:'Failed',last_confirmation:null}};
+ assert.match(render('dlp_sync',financeOnly),/CRM\/MES 同步失败/);
+ const mesFailed={...failed,dlp_finance:{...failed.dlp_finance,sync_error:{code:'ERP_SALES_ORDER_IDENTITY_CONFLICT',message:'MES 订单映射冲突，请核对 ERP/CRM 单号与 MES 既有映射，处理冲突后重试。'}}};
+ assert.match(render('dlp_last_confirmation',mesFailed),/MES 订单映射冲突/);
+ assert.match(render('dlp_sync',mesFailed),/MES 订单映射冲突/);
+ assert.doesNotMatch(render('dlp_sync',mesFailed),/CRM\/MES 同步失败/);
  const denied={custom_process_status:'Pending Production',dlp_finance:{can_release:false,reason:'no permission'}};
  assert.equal(render('dlp_last_confirmation',denied),'—');assert.equal(render('dlp_sync',denied),'—');
 });
@@ -122,6 +174,7 @@ test('sales scope and release controls mount inside the existing personal-column
  f.env.$=html=>new Surface(html);f.controller.$toolbar=new Surface('existing toolbar');
  const columns=f.controller.preferences.columns.slice();f.config.mountControls(f.controller);
  assert.equal(f.controller.$salesViewbar.parent,f.controller.$toolbar);
+ assert.match(f.controller.$salesViewbar.html,/class="btn btn-default dlp-sales-reject" disabled>驳回<\/button>/);
  assert.equal(f.controller.$salesNotice.after,f.controller.$toolbar);
  assert.equal(nodes.find(node=>node.html.includes('dlp-sales-preset')).parent,f.controller.$toolbar);
  assert.match(nodes.find(node=>node.html.includes('dlp-sales-preset')).html,/<option value="finance">收款与预付<\/option>/);
@@ -198,7 +251,7 @@ test('real column changes load missing financial detail once and discard stale e
 test('missing source permission keeps selected release actions disabled without sending review requests',async()=>{
  const f=releaseSelectionFixture();f.controller.allowed=new Set(['name']);f.controller.list.data=[{name:'denied'}];
  await grid.updateReleaseSelection(f.controller);
- assert.equal(f.reads.length,0);assert.equal(f.button().disabled,true);assert.match(f.summary().label,/无权/);
+ assert.equal(f.reads.length,0);assert.equal(f.button().disabled,true);assert.equal(f.rejectButton().disabled,true);assert.match(f.summary().label,/无权/);
 });
 
 test('Sales export transforms match the selected order and translate only financial process cells',()=>{
@@ -223,7 +276,7 @@ function releaseSelectionFixture() {
  const reads=[],nodes=new Map(),controller={requestId:1,list:{data:[],get_checked_items(){return this.data;}}};
  controller.root={frappe:{get_route:()=>['List','Sales Order','List'],call:request=>new Promise((resolve,reject)=>reads.push({request,resolve,reject}))}};
  controller.$salesViewbar={find(selector){if(!nodes.has(selector))nodes.set(selector,{text(value){this.label=value;return this;},prop(key,value){this[key]=value;return this;}});return nodes.get(selector);}};
- return {controller,reads,button:()=>nodes.get('.dlp-sales-release'),summary:()=>nodes.get('.dlp-sales-selected')};
+ return {controller,reads,button:()=>nodes.get('.dlp-sales-release'),rejectButton:()=>nodes.get('.dlp-sales-reject'),summary:()=>nodes.get('.dlp-sales-selected')};
 }
 
 test('release action stays disabled until authoritative review and excludes released or unauthorized rows',async()=>{
@@ -246,6 +299,36 @@ test('all released and incomplete or failed review responses never enable produc
   if(response instanceof Error)f.reads[0].reject(response);else f.reads[0].resolve(response);
   await pending;assert.equal(f.button().disabled,true);assert.deepEqual(f.controller.salesReleaseNames,[]);
  }
+});
+
+test('reject is visible for one eligible order, independent of production release eligibility',async()=>{
+ const f=releaseSelectionFixture();f.controller.list.data=[{name:'SO-A'}];
+ const review=grid.updateReleaseSelection(f.controller);
+ assert.equal(f.rejectButton().disabled,true);
+ f.reads[0].resolve({message:{orders:[{name:'SO-A',can_release:false,can_reject:true}]}});await review;
+ assert.equal(f.button().disabled,true);assert.equal(f.rejectButton().disabled,false);
+ assert.equal(f.controller.salesRejectName,'SO-A');
+ f.controller.list.data=[{name:'SO-A'},{name:'SO-B'}];
+ const multiple=grid.updateReleaseSelection(f.controller);
+ f.reads[1].resolve({message:{orders:[{name:'SO-A',can_reject:true},{name:'SO-B',can_reject:true}]}});await multiple;
+ assert.equal(f.rejectButton().disabled,true,'list action rejects only one explicitly selected order');
+});
+
+test('ineligible order keeps reject disabled and shows the rejection reason, not the release reason',async()=>{
+ const f=releaseSelectionFixture();f.controller.list.data=[{name:'QA-ORDER'}];
+ const review=grid.updateReleaseSelection(f.controller);
+ f.reads[0].resolve({message:{orders:[{name:'QA-ORDER',can_release:false,can_reject:false,reason:'无生产放行权限',reject_reason:'没有取消权限'}]}});await review;
+ assert.equal(f.rejectButton().disabled,true);
+ assert.match(f.summary().label,/不可驳回：没有取消权限/);
+ assert.doesNotMatch(f.summary().label,/无生产放行权限/);
+});
+
+test('single releasable order still explains why rejection is unavailable',async()=>{
+ const f=releaseSelectionFixture();f.controller.list.data=[{name:'SO-A'}];
+ const review=grid.updateReleaseSelection(f.controller);
+ f.reads[0].resolve({message:{orders:[{name:'SO-A',can_release:true,can_reject:false,reject_reason:'缺少 CRM 订单编号'}]}});await review;
+ assert.equal(f.button().disabled,false);assert.equal(f.rejectButton().disabled,true);
+ assert.match(f.summary().label,/不可驳回：缺少 CRM 订单编号/);
 });
 
 test('an old review cannot enable a changed selection or a refreshed order',async()=>{
@@ -280,6 +363,30 @@ test('native dispatch invalidates release eligibility immediately and rejects an
  f.list.no_change(f.list.get_call_args());
  assert.equal(f.button().disabled,true,'already eligible selection is disabled at the real dispatch gate');
  assert.equal(f.controller.salesReleaseNames.length,0);
+});
+
+test('list rejection revalidates before confirmation and refreshes only after server success',async()=>{
+ const f=mountedReleaseFixture();let confirm,refreshes=0,cleared=0;
+ f.env.frappe.confirm=(message,callback)=>{assert.match(message,/SO-A/);confirm=callback;};
+ f.env.frappe.msgprint=()=>assert.fail('successful rejection must not show an error');
+ f.controller.refresh=()=>{refreshes++;};f.list.clear_checked_items=()=>{cleared++;};
+ const action=f.grid.rejectSelectedOrder(f.controller);
+ f.reads[0].resolve({message:{orders:[{name:'SO-A',can_reject:true}]}});await action;
+ assert.equal(f.reads.length,1,'confirmation does not send E1');
+ const result=confirm();
+ assert.equal(f.reads[1].request.method,'crm_integration.crm_integration.sales_order.reject_sales_order');
+ assert.equal(f.reads[1].request.args.sales_order_name,'SO-A');
+ f.reads[1].resolve({message:{status:'success'}});await result;
+ assert.equal(refreshes,1);assert.equal(cleared,1);assert.equal(f.rejectButton().disabled,true);
+});
+
+test('changed list selection cannot execute an old rejection confirmation',async()=>{
+ const f=mountedReleaseFixture();let confirm;
+ f.env.frappe.confirm=(_,callback)=>{confirm=callback;};
+ const action=f.grid.rejectSelectedOrder(f.controller);
+ f.reads[0].resolve({message:{orders:[{name:'SO-A',can_reject:true}]}});await action;
+ f.list.data=[{name:'SO-B'}];await confirm();
+ assert.equal(f.reads.length,1);
 });
 
 test('departed sales list ignores late display details without starting another release review',async()=>{

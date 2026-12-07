@@ -618,6 +618,8 @@ test("source evidence view separates original approved facts, cashier payment ev
 	d.source.source_sheet = "BU归档";
 	d.source.attachments = [
 		{ source_id: "att:1", filename: "proof<&.pdf", payment_source_id: "pay:1" },
+		{ source_id: "att:2", filename: "preview.pdf", content_quality: "preview" },
+		{ source_id: "att:3", filename: "unknown.pdf", content_quality: "unknown" },
 	];
 	d.events = [
 		{
@@ -629,6 +631,8 @@ test("source evidence view separates original approved facts, cashier payment ev
 		},
 	];
 	const html = a.sourceHTML(d);
+	assert.match(html, /preview\.pdf[^]*预览件/);
+	assert.match(html, /unknown\.pdf[^]*文件质量待核对/);
 	assert.match(html, /原始批准金额.*98\.77 USD/);
 	assert.match(html, /原文&lt;&amp;/);
 	assert.match(html, /原始审批编号.*AP&lt;&amp;-001/);
@@ -637,7 +641,7 @@ test("source evidence view separates original approved facts, cashier payment ev
 	assert.equal(d.source.approval_no, "AP<&-001");
 	assert.equal(d.source.dingding_id, "DING<&-002");
 	assert.equal(d.source.source_request_id, "REQ<&-003");
-	assert.match(html, /请款网站/);
+	assert.doesNotMatch(html, /payment\.yueweiportal\.com/);
 	assert.match(html, /实际付款证据/);
 	assert.match(html, /data-attachment="att:1"/);
 	assert.match(html, /尚未核销/);
@@ -868,13 +872,13 @@ test("drawer reuses the shared accessible shell factory and stops initializing c
 	assert.equal(controlsMade, 1);
 	assert.equal(made, 1);
 });
-test("settings save disables sync and passes a Password token only when deliberately supplied", async () => {
+test("OA settings save disables sync without exposing or submitting credentials", async () => {
 	const calls = [],
 		settings = {
 			enabled: 1,
-			token_configured: true,
+			source_mode: "oa",
 			company_mappings: { "Legal raw": "C" },
-			source_url: "https://payment.yueweiportal.com",
+			source_url: "http://8.135.70.130:3005",
 		};
 	const a = create({
 		frappe: {
@@ -900,10 +904,8 @@ test("settings save disables sync and passes a Password token only when delibera
 	);
 	assert.equal(calls.at(-1).args.api_token, undefined);
 	assert.equal(w.settings.enabled, 0);
-	w.touchToken("deliberate-secret");
-	await w.save();
-	assert.equal(calls.at(-1).args.api_token, "deliberate-secret");
-	assert.equal(w.token, "");
+	assert.equal(w.touchToken, undefined);
+	assert.equal(w.settings.token_configured, undefined);
 });
 test("settings cannot enable before a current complete preview and explicit confirmation, and edits invalidate it", async () => {
 	let previewCount = 0;
@@ -914,7 +916,7 @@ test("settings cannot enable before a current complete preview and explicit conf
 			call: async (req) => {
 				const settings = {
 					enabled: 0,
-					token_configured: true,
+					source_mode: "oa",
 					company_mappings: { Legal: "C" },
 				};
 				return {
@@ -959,13 +961,13 @@ test("settings manual sync requires explicit enabled state and never dispatches 
 				calls.push(req.method);
 				return {
 					message: req.method.endsWith("get_sync_settings")
-						? { enabled: 0, token_configured: true, company_mappings: { Legal: "C" } }
+						? { enabled: 0, source_mode: "oa", company_mappings: { Legal: "C" } }
 						: req.method.endsWith("preview_sync")
 						? { preview_fingerprint: "p", sources: [], has_more: false }
 						: req.method.endsWith("enable_sync")
 						? {
 								enabled: true,
-								token_configured: true,
+								source_mode: "oa",
 								company_mappings: { Legal: "C" },
 						  }
 						: { count: 5, end: false },
@@ -987,7 +989,28 @@ test("settings manual sync requires explicit enabled state and never dispatches 
 		"deeplinkerp_branding.services.operating_expenses.sync_operating_expenses"
 	);
 });
-test("late settings preview after token or mapping edits cannot restore enable eligibility", async () => {
+test("OA source preview works without a cashier token and never starts sync implicitly", async () => {
+	const calls = [];
+	const a = create({
+		frappe: {
+			...host().frappe,
+			session: { user: "Administrator" },
+			call: async (req) => {
+				calls.push(req.method);
+				return { message: req.method.endsWith("get_sync_settings")
+					? { enabled: 0, token_configured: false, source_mode: "oa", company_mappings: { Legal: "C" } }
+					: { preview_fingerprint: "oa-preview", sources: [], has_more: false } };
+			},
+		},
+	});
+	const w = a.settingsWorkflow(drawer());
+	await w.load();
+	assert.equal(w.canPreview(), true);
+	await w.preview();
+	assert.ok(calls.some((method) => method.endsWith("preview_sync")));
+	assert.ok(calls.every((method) => !method.endsWith("sync_operating_expenses")));
+});
+test("late settings preview after mapping edits cannot restore enable eligibility", async () => {
 	let finish;
 	const a = create({
 		frappe: {
@@ -998,7 +1021,7 @@ test("late settings preview after token or mapping edits cannot restore enable e
 					? Promise.resolve({
 							message: {
 								enabled: 0,
-								token_configured: true,
+								source_mode: "oa",
 								company_mappings: { Legal: "C" },
 							},
 					  })
@@ -1009,7 +1032,7 @@ test("late settings preview after token or mapping edits cannot restore enable e
 	const w = a.settingsWorkflow(drawer());
 	await w.load();
 	const pending = w.preview();
-	w.touchToken("changed");
+	w.touchMap(0, "company", "Changed Company");
 	finish({ message: { preview_fingerprint: "stale", sources: [] } });
 	await pending;
 	w.confirm(true);
@@ -1021,7 +1044,7 @@ test("a settings refresh invalidates confirmed preview immediately and failure c
 	const requests = [];
 	const settings = {
 		enabled: 0,
-		token_configured: true,
+		source_mode: "oa",
 		company_mappings: { LegalB: "CompanyB" },
 	};
 	const a = create({
@@ -1076,6 +1099,7 @@ test("every settings controls rebuild isolates deleted added and saved native Li
 	const controls = [],
 		buttons = new Map(),
 		saved = [],
+		requests = [],
 		errors = [];
 	class Surface {
 		constructor(html = "") {
@@ -1140,13 +1164,16 @@ test("every settings controls rebuild isolates deleted added and saved native Li
 	d.error = (error) => errors.push(error.message);
 	const settings = {
 		enabled: 0,
-		token_configured: true,
+		source_mode: "oa",
 		company_mappings: { LegalA: "CompanyA", LegalB: "CompanyB" },
 	};
 	const a = create({
 		$: (value) => new Surface(value),
 		DeepLinkERPOperatingExpenses:
 			require("../deeplinkerp_branding/public/js/operating_expenses.js")({}),
+		DeepLinkERPOperatingExpenseSettings: {
+			...require("../deeplinkerp_branding/public/js/operating_expense_settings.js")({}), createDialog: () => d,
+		},
 		DeepLinkERPPurchasePayments: {
 			createDrawer: () => d,
 			disposeControls: (items) => items.splice(0),
@@ -1155,6 +1182,7 @@ test("every settings controls rebuild isolates deleted added and saved native Li
 			...host().frappe,
 			session: { user: "Administrator" },
 			call: async (req) => {
+				requests.push(req.method.split(".").at(-1));
 				if (req.method.endsWith("save_sync_settings")) {
 					const mappings = JSON.parse(req.args.company_mappings);
 					saved.push(mappings);
@@ -1187,12 +1215,14 @@ test("every settings controls rebuild isolates deleted added and saved native Li
 		controls.filter((control) => control.df.fieldname === name).at(-1);
 	const click = async (label) => buttons.get(label).at(-1).handlers["click.dlpDrawer"]();
 	await a.openSettings();
+	for (const label of ["停用同步", "预览来源与公司映射", "确认启用同步", "Synchronize Now"]) assert.equal(buttons.has(label), false);
+	assert.equal(lastControl("confirm_sync_preview"), undefined);
 	const deletedLink = lastControl("company_map_0_company");
 	await buttons.get("移除")[0].handlers["click.dlpDrawer"]();
 	assert.equal(d.busy, false);
 	assert.equal(lastControl("company_map_0_company").get_value(), "CompanyB");
 	deletedLink.df.change();
-	await click("保存设置并停用同步");
+	await click("Save Settings");
 	assert.equal(d.busy, false);
 	assert.deepEqual(
 		saved.at(-1),
@@ -1213,12 +1243,12 @@ test("every settings controls rebuild isolates deleted added and saved native Li
 	addedSource.df.change();
 	await addedLink.set_value("CompanyC");
 	addedLink.df.change();
-	await click("保存设置并停用同步");
+	await click("Save Settings");
 	assert.equal(d.busy, false);
 	assert.deepEqual(saved.at(-1), { LegalB: "CompanyB2", LegalC: "CompanyC" });
 	await addedLink.set_value("CompanyA");
 	addedLink.df.change();
-	await click("保存设置并停用同步");
+	await click("Save Settings");
 	assert.equal(d.busy, false);
 	assert.deepEqual(
 		saved.at(-1),
@@ -1226,6 +1256,8 @@ test("every settings controls rebuild isolates deleted added and saved native Li
 		"A save rebuild also rejects old Link callbacks"
 	);
 	assert.deepEqual(errors, []);
+	assert.deepEqual(requests, ["get_sync_settings", "save_sync_settings", "save_sync_settings", "save_sync_settings"],
+		"opening and saving configuration must not preview, enable or run synchronization");
 });
 test("settlement terms stay unavailable until the mapping has a saved explicit payable rate", () => {
 	assert.equal(typeof api.canEditPayment, "function");
@@ -1237,9 +1269,12 @@ test("settlement terms stay unavailable until the mapping has a saved explicit p
 	s.touch("payable_exchange_rate", "7.123456");
 	assert.throws(() => s.touchPayment("pay:1", "bank_amount", "10"), /保存/);
 });
-test("settings drawer uses a native Password input and an explicit preview confirmation Check", async () => {
+test("separate sync dialog keeps the explicit preview confirmation and no editable configuration", async () => {
 	const defs = [],
-		html = [];
+		html = [],
+		buttons = new Map();
+	let sourceMode = "oa",
+		sourceUrl = "http://8.135.70.130:3005";
 	const surface = {
 		length: 1,
 		addClass() {
@@ -1296,18 +1331,39 @@ test("settings drawer uses a native Password input and an explicit preview confi
 	d.panel = surface;
 	d.controls = [];
 	const a = create({
-		$: () => surface,
+		$: (markup) => {
+			if (!String(markup).startsWith("<button")) return surface;
+			const button = Object.create(surface);
+			button.on = (event, handler) => {
+				const label = String(markup).replace(/<[^>]*>/g, "");
+				buttons.set(label, handler);
+				return button;
+			};
+			return button;
+		},
+		DeepLinkERPOperatingExpenses: { typeLabel: () => "付款申请" },
+		DeepLinkERPOperatingExpenseSettings: {
+			...require("../deeplinkerp_branding/public/js/operating_expense_settings.js")({}), createDialog: () => d,
+		},
 		DeepLinkERPPurchasePayments: {
 			createDrawer: () => d,
 			disposeControls: (controls) => controls.splice(0),
 		},
 		frappe: {
-			...host(async () => ({
-				message: {
+			...host(async (req) => ({
+				message: req.method.endsWith("preview_sync") ? {
+					preview_fingerprint: "preview-1",
+					sources: [
+						{ source_id: "mapped", application_type: "payment", company: "C" },
+						{ source_id: "pending", application_type: "payment", company: null },
+					],
+					has_more: true,
+				} : {
 					enabled: 0,
-					token_configured: true,
+					source_mode: "oa",
 					company_mappings: { Legal: "C" },
-					source_url: "https://payment.yueweiportal.com",
+					source_mode: sourceMode,
+					source_url: sourceUrl,
 				},
 			})).frappe,
 			session: { user: "Administrator" },
@@ -1326,12 +1382,26 @@ test("settings drawer uses a native Password input and an explicit preview confi
 			},
 		},
 	});
-	assert.equal(typeof a.openSettings, "function");
-	await a.openSettings();
-	assert.equal(defs.find((df) => df.fieldname === "api_token").fieldtype, "Password");
+	assert.equal(typeof a.openSync, "function");
+	await a.openSync();
+	assert.equal(defs.find((df) => df.fieldname === "api_token"), undefined);
+	assert.equal(defs.find((df) => df.fieldname === "approval_templates"), undefined);
+	assert.equal(buttons.has("Save Settings"), false);
+	assert.equal(buttons.has("Synchronize Now"), true);
 	assert.equal(defs.find((df) => df.fieldname === "confirm_sync_preview").fieldtype, "Check");
-	assert.match(html.join(""), /固定来源/);
+	assert.match(defs.find((df) => df.fieldname === "confirm_sync_preview").label, /未映射来源仅以待核对状态导入/);
+	assert.match(html.join(""), /当前来源模式.*OA 审批接口/);
+	assert.doesNotMatch(html.join(""), /出纳接口|同步密钥/);
 	assert.doesNotMatch(html.join(""), /name="source_url"/);
+	sourceMode = "oa";
+	sourceUrl = "http://8.135.70.130:3005";
+	await a.openSync();
+	assert.match(html.at(-1), /当前来源模式.*OA 审批接口/);
+	assert.match(html.at(-1), /OA 审批接口地址.*8\.135\.70\.130:3005/);
+	assert.doesNotMatch(html.at(-1), /payment\.yueweiportal\.com/);
+	await buttons.get("预览来源与公司映射")();
+	assert.match(html.at(-1), /当前预览 2 条，法律公司待核对 1 条/);
+	assert.match(html.at(-1), /后续分页可能还有待核对记录/);
 });
 test("native recognition history separates immutable expense controls from available settlement controls", async () => {
 	const requests = [],
@@ -1936,10 +2006,15 @@ test("server validation messages remain readable through silent RPC rejection an
 	assert.equal(saved, 0);
 	assert.equal(w.canCreate("pay:1"), false);
 });
-async function typeSwitchingDrawer(mapped = false) {
+async function typeSwitchingDrawer(mapped = false, reviewCompany = false, companyReviewLocked = false) {
 	const controls = [],
-		disposed = [], requests = [], buttons = new Map();
+		disposed = [], requests = [], buttons = new Map(), htmlWrites = [];
 	const item = detail();
+	if (reviewCompany) {
+		item.issues = "原法律公司映射已移除，需要复核";
+		item.company_review_state = "stale";
+		item.company_review_locked = companyReviewLocked;
+	}
 	if (!mapped) item.mapping = null;
 	else item.mapping.application_type = "payment";
 	item.source.application_type = "unclassified";
@@ -1957,7 +2032,8 @@ async function typeSwitchingDrawer(mapped = false) {
 		find() {
 			return new Surface();
 		}
-		html() {
+		html(value) {
+			if (typeof value === "string") htmlWrites.push(value);
 			return this;
 		}
 		on(name, handler) {
@@ -2012,6 +2088,7 @@ async function typeSwitchingDrawer(mapped = false) {
 		},
 		frappe: {
 			...host(async req => {requests.push(req); return { message: req.method.endsWith("save_mapping") ? {mapping: JSON.parse(req.args.mapping)} : item };}).frappe,
+			...(reviewCompany ? {session:{user:"Administrator"}} : {}),
 			ui: {
 				form: {
 					make_control: ({ df }) => {
@@ -2038,8 +2115,20 @@ async function typeSwitchingDrawer(mapped = false) {
 	const a = create(root);
 	const current = (field) => controls.filter((control) => control.df.fieldname === field).at(-1);
 	await a.open("source:1");
-	return {a, d, root, current, controls, disposed, requests, buttons, item};
+	return {a, d, root, current, controls, disposed, requests, buttons, htmlWrites, item};
 }
+test("historical company review offers an audited reconfirmation control", async () => {
+	const {current, buttons} = await typeSwitchingDrawer(false, true);
+	assert.equal(current("legal_company").get_value(), "C");
+	assert.equal(current("legal_company").df.label, "重新确认法律公司");
+	assert.ok(buttons.has("重新确认法律公司"));
+});
+test("historical company with financial confirmation offers no company save control", async () => {
+	const {current, buttons, htmlWrites} = await typeSwitchingDrawer(true, true, true);
+	assert.equal(current("legal_company"), undefined);
+	assert.equal(buttons.has("重新确认法律公司"), false);
+	assert.ok(htmlWrites.some(html => html.includes("已有财务确认，无法在此修改法律公司")));
+});
 test("unclassified type switching rebuilds searchable native party Links and isolates old control callbacks", async () => {
 	const {current, disposed, item} = await typeSwitchingDrawer();
 	assert.equal(current("party").$input, undefined);
@@ -2146,4 +2235,41 @@ test("operating full-document warning predicate reuses live mapping and payment 
 	assert.equal(h.d.beforeUnloadShouldBlock(), true);
 	await h.buttons.get("保存财务映射").handlers["click.dlpDrawer"]();
 	assert.equal(h.d.beforeUnloadShouldBlock(), false);
+});
+
+test("OA settings cannot preview or synchronize against an older cashier backend", async () => {
+    for (const mode of ["cashier", "oa_cashier", undefined]) {
+        const a = create({ frappe: { ...host().frappe, session: { user: "Administrator" },
+            call: async () => ({ message: { enabled: 1, source_mode: mode, token_configured: true, company_mappings: {} } }) } });
+        const w = a.settingsWorkflow(drawer());
+        await w.load();
+        assert.equal(w.canPreview(), false);
+        assert.equal(w.canSync(), false);
+    }
+});
+
+test("template changes invalidate preview and save with the loaded configuration version", async () => {
+    const requests=[], templates=[{enabled:1,template_name:"Original",process_code:"PROC-A"}];
+    const h=host(async req=>{
+        requests.push(req);
+        return {message:req.method.endsWith("preview_sync") ? {preview_fingerprint:"p",sources:[]} :
+            {enabled:0,source_mode:"oa",company_mappings:{},approval_templates:templates,config_version:"v1"}};
+    });h.frappe.session={user:"Administrator"};
+    const a=create(h), w=a.settingsWorkflow(drawer());await w.load();await w.preview();w.confirm(true);
+    assert.equal(w.canEnable(),true);w.setTemplates([{...templates[0],enabled:0}]);
+    assert.equal(w.canEnable(),false);assert.equal(w.canPreview(),false);
+    await w.save();const req=requests.find(req=>req.method.endsWith("save_sync_settings"));
+    assert.equal(req.args.expected_config_version,"v1");assert.equal(JSON.parse(req.args.approval_templates)[0].enabled,0);
+});
+test("company history groups retain distinct original names and hide per-application decisions", () => {
+    const api=require("../deeplinkerp_branding/public/js/operating_expense_settings.js")({});
+    const groups=api.groups([{source_company:"Old name",company:"C"},{source_company:"New name",company:"C"},
+        {source_company:"source:private-application",company:"C"},{source_company:"Other",company:"D"}]);
+    assert.deepEqual(groups.map(g=>[g.company,g.aliases.map(a=>a.index)]),[["C",[0,1]],["D",[3]]]);
+});
+
+test("both configuration and synchronization dialogs require a system manager before any request", async () => {
+    const a = create(host(() => assert.fail("unauthorized settings request")));
+    await assert.rejects(() => a.openSettings(), /仅系统管理员/);
+    await assert.rejects(() => a.openSync(), /仅系统管理员/);
 });

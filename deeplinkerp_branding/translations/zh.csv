@@ -110,9 +110,16 @@ ERP 预付款汇总,ERP 预付款汇总
 多明细,多明细
 交付日期,交付日期
 仓库,仓库
+颜色,颜色
+库位,库位
 未找到可见的关联收款记录,未找到可见的关联收款记录
 导出 Excel,导出 Excel
 公司,公司
+操作公司,操作公司
+库存显示所有可访问公司，物料移动按操作公司办理。,库存显示所有可访问公司，物料移动按操作公司办理。
+该仓库不属于操作公司，请切换操作公司后办理物料移动。,该仓库不属于操作公司，请切换操作公司后办理物料移动。
+跨公司库存范围读取失败，请刷新页面后重试。,跨公司库存范围读取失败，请刷新页面后重试。
+ERP 实时库存（所有可访问公司） · {0} 个物料仓库组 · 当前 {1} 条,ERP 实时库存（所有可访问公司） · {0} 个物料仓库组 · 当前 {1} 条
 上一页,上一页
 正在核验订单…,正在核验订单…
 关联收款记录,关联收款记录
@@ -136,3 +143,1905 @@ Pending financial approval,待财务审核
 Excel 审核状态列必须为文本，已停止导出。,Excel 审核状态列必须为文本，已停止导出。
 Excel 共享文本索引不符合预期。,Excel 共享文本索引不符合预期。
 未选择订单,未选择订单
+物料库存明细,物料库存明细
+半成品库存明细,半成品库存明细
+成品库存明细,成品库存明细
+模具库存明细,模具库存明细
+库存库位明细,库存库位明细
+分类库存明细,分类库存明细
+物料库存明细表,物料库存明细表
+{0}表,{0}表
+正式物料编码,正式物料编码
+物料名称（双语）,物料名称（双语）
+原始库位,原始库位
+库位数量,库位数量
+总库存,总库存
+库存单位,库存单位
+物料组,物料组
+DPCI,DPCI
+外部编码,外部编码
+原始标识/别名,原始标识/别名
+参考库位,参考库位
+快照库位数量,快照库位数量
+实时库存,实时库存
+库存差异,库存差异
+库存状态,库存状态
+BOM 用料状态,BOM 用料状态
+已用于 BOM,已用于 BOM
+未用于 BOM,未用于 BOM
+不支持的 BOM 用料状态。,不支持的 BOM 用料状态。
+BOM 用料状态读取失败，请刷新页面后重试。,BOM 用料状态读取失败，请刷新页面后重试。
+快照日期,快照日期
+库位待维护,库位待维护
+无参考快照,无参考快照
+库存一致,库存一致
+待库存重算,待库存重算
+重算中,重算中
+校验中,校验中
+冲销完成,冲销完成
+失败待处理,失败待处理
+冲销进度待核对,冲销进度待核对
+无仓库占位行不可移动,无仓库占位行不可移动
+选择 {0},选择 {0}
+全选当前页,全选当前页
+没有符合条件的库存库位记录。,没有符合条件的库存库位记录。
+没有符合条件的库存记录。,没有符合条件的库存记录。
+当前只看有库存；取消勾选可查看零库存物料。,当前只看有库存；取消勾选可查看零库存物料。
+盘点快照,盘点快照
+下级物料组,下级物料组
+物料编码/名称,物料编码/名称
+只看有库存,只看有库存
+每页行数,每页行数
+每页行数必须是 {0} 到 {1} 的整数。,每页行数必须是 {0} 到 {1} 的整数。
+每页行数必须是 1 到 2500 的整数。,每页行数必须是 1 到 2500 的整数。
+筛选,筛选
+清除筛选,清除筛选
+切换公司将清空已选物料，是否继续？,切换公司将清空已选物料，是否继续？
+已选物料 ({0}),已选物料 ({0})
+新建物料,新建物料
+MES 物料简称,MES 物料简称
+库存入库,库存入库
+物料移动 ({0}),物料移动 ({0})
+正在读取库存…,正在读取库存…
+第 {0} 页,第 {0} 页
+第 {0} / {1} 页,第 {0} / {1} 页
+采购冲销未完成，物料移动暂缓办理。,采购冲销未完成，物料移动暂缓办理。
+公司信息已变化，请重新选择公司后读取库存。,公司信息已变化，请重新选择公司后读取库存。
+暂无库位快照,暂无库位快照
+盘点快照 {0} · {1} 个物料仓库组 · 当前 {2} 条,盘点快照 {0} · {1} 个物料仓库组 · 当前 {2} 条
+ERP 实时库存 · {0} 个物料仓库组 · 当前 {1} 条 · 参考快照 {2},ERP 实时库存 · {0} 个物料仓库组 · 当前 {1} 条 · 参考快照 {2}
+ERP 实时库存 · {0} 个物料仓库组 · 当前 {1} 条,ERP 实时库存 · {0} 个物料仓库组 · 当前 {1} 条
+库存明细读取失败。,库存明细读取失败。
+正在生成 Excel…,正在生成 Excel…
+已选物料,已选物料
+清空已选,清空已选
+物料编码,物料编码
+物料名称,物料名称
+来源仓库,来源仓库
+移除,移除
+暂无已选物料,暂无已选物料
+正在重新核对实时库存…,正在重新核对实时库存…
+实时库存核对失败，请刷新库存后重试。,实时库存核对失败，请刷新库存后重试。
+物料移动（{0} 项）,物料移动（{0} 项）
+移动类型,移动类型
+统一目标仓库,统一目标仓库
+移动物料,移动物料
+物料,物料
+名称,名称
+实时可用量,实时可用量
+移动数量,移动数量
+单位,单位
+打开未保存物料移动单,打开未保存物料移动单
+该类型需要在标准物料移动表单中补充工单、BOM、批次、序列号或物料角色等字段。,该类型需要在标准物料移动表单中补充工单、BOM、批次、序列号或物料角色等字段。
+该移动类型还需要在标准物料移动表单中补充工单、BOM、批次、序列号或物料角色等字段。,该移动类型还需要在标准物料移动表单中补充工单、BOM、批次、序列号或物料角色等字段。
+库存列表或已选物料已变化，请重新打开物料移动。,库存列表或已选物料已变化，请重新打开物料移动。
+每个物料的移动数量都必须大于零。,每个物料的移动数量都必须大于零。
+正在准备标准物料移动单…,正在准备标准物料移动单…
+不支持的库存分类：{0},不支持的库存分类：{0}
+空,空
+没有权限查看库存库位快照。,没有权限查看库存库位快照。
+没有权限查看{0}。,没有权限查看{0}。
+没有导出库存明细的权限。,没有导出库存明细的权限。
+导出结果超过 {0} 个物料仓库组，请增加筛选条件。,导出结果超过 {0} 个物料仓库组，请增加筛选条件。
+导出文件超过 {0} MB，请增加筛选条件。,导出文件超过 {0} MB，请增加筛选条件。
+请先选择公司或设置默认公司。,请先选择公司或设置默认公司。
+没有权限查看所选仓库。,没有权限查看所选仓库。
+物料组不存在：{0},物料组不存在：{0}
+物料组不属于{0}：{1},物料组不属于{0}：{1}
+所选物料组不属于物料库存明细。,所选物料组不属于物料库存明细。
+没有创建物料移动单的权限。,没有创建物料移动单的权限。
+{0}格式不正确。,{0}格式不正确。
+{0}不能为空。,{0}不能为空。
+{0}一次不能超过 {1} 项。,{0}一次不能超过 {1} 项。
+没有权限创建物料移动单。,没有权限创建物料移动单。
+没有权限读取{0}。,没有权限读取{0}。
+物料编码不能为空。,物料编码不能为空。
+物料不可用于库存移动：{0},物料不可用于库存移动：{0}
+仓库不能为空。,仓库不能为空。
+仓库不属于当前公司：{0},仓库不属于当前公司：{0}
+不能使用分组仓库：{0},不能使用分组仓库：{0}
+已选物料超过库存范围上限,已选物料超过库存范围上限
+采购冲销未完成，相关库存移动暂缓办理。,采购冲销未完成，相关库存移动暂缓办理。
+{0}的移动数量必须是数字。,{0}的移动数量必须是数字。
+{0}的移动数量必须是有限数字。,{0}的移动数量必须是有限数字。
+{0}的移动数量必须大于零。,{0}的移动数量必须大于零。
+{0}缺少来源仓库。,{0}缺少来源仓库。
+{0}的移动数量超过来源仓实时库存 {1:g}。,{0}的移动数量超过来源仓实时库存 {1:g}。
+请选择目标仓库。,请选择目标仓库。
+{0}的来源仓库和目标仓库不能相同。,{0}的来源仓库和目标仓库不能相同。
+重复选择物料仓库组：{0} / {1},重复选择物料仓库组：{0} / {1}
+请选择移动类型。,请选择移动类型。
+移动类型未配置用途：{0},移动类型未配置用途：{0}
+重复移动物料仓库组：{0} / {1},重复移动物料仓库组：{0} / {1}
+ERP 未维护分类物料组：{0},ERP 未维护分类物料组：{0}
+A fixed native source job is queued or running,固定的本机源作业已排队或正在运行
+Accounts Settings,会计设置
+Appointment Booking Settings,预约设置
+Bulk Update,批量更新
+Buying Settings,采购设置
+CRM Settings,客户关系设置
+Container child termination is unconfirmed,容器子进程终止未经确认
+Container run identity differs,容器运行标识不同
+Created By,创建人
+Currency Exchange Settings,外币汇率设置
+DLP Framework,DLP 框架
+Dedicated source sync configuration is invalid,专用源同步配置无效
+Dedicated source sync requires maintenance off and global scheduler disabled,专用源同步需要关闭维护并禁用全局调度程序
+Deeplinkerp,Deeplinkerp
+Deeplinkerp Settings,Deeplinkerp 设置
+Deleted Documents,已删除文档
+Delivery Settings,出货设置
+Download Backups,下载备份
+Employee,员工
+Exactly one existing source Scheduled Job Type is required,只需要一种现有源计划作业类型
+Expense recognition,费用确认
+Export Data,导出数据
+Financial fingerprint,金融指纹
+Generate Purchase Order,生成采购订单
+Global Defaults,全局默认值
+Import Data,导入数据
+Invalid OA cursor,OA 光标无效
+Invalid child identity,儿童身份无效
+Invalid interface mode.,界面模式无效。
+Invalid logging evidence,无效的记录证据
+Invalid source page size,源页面大小无效
+Invalid source task or run identity,源任务或运行标识无效
+Inventory Original Location Snapshot,库存原始位置快照
+Item Variant Settings,物料多规格设置
+Logging evidence or current job identity differs,记录证据或当前工作身份不同
+Login is required to change the interface mode.,更改界面模式需要登录。
+Manufacturing Settings,生产设置
+Missing container run marker; cancellation is unconfirmed,缺少容器运行标记；取消尚未确认
+Missing mapped payment entry,缺少映射的付款条目
+Modules,模块
+Move Down,下移
+Move Up,向上移动
+OA identity missing,OA 身份缺失
+OA snapshot mismatch,OA 快照不匹配
+ODT,ODT
+Operating Expense Company Map,营业费用公司地图
+Operating Expense Event,营业费用事件
+Operating Expense Mapping,运营费用映射
+Operating Expense Payment,营业费用支付
+Operating Expense Source,营业费用来源
+Operating Expense Sync Settings,运营费用同步设置
+Operating Expense Takeover,运营费用接管
+Operating expense event,营业费用事件
+Operating expense source,营业费用来源
+Other Settings,其他设置
+Owner,制单人
+POS Settings,POS设置
+Print Settings,打印设置
+Projects Settings,项目设置
+Purchase Fulfilment Link,购买履行链接
+Purchase Source Mapping Rule,采购来源映射规则
+Quick search cannot be combined with existing OR filters.,快速搜索不能与现有的 OR 过滤器结合使用。
+Registered,已注册
+Repost Accounting Ledger Settings,过账可改科目单据设置
+Reversed,已冲销
+Run log belongs to another scheduled job,运行日志属于另一个计划作业
+Select All,全选
+Selling Settings,销售设置
+Source Scheduled Job Type differs from the dedicated contract,源预定工作类型与专用合同不同
+Source initialization exceeded the deadline,源初始化超出了截止时间
+Source initialization time limit or cancellation,源初始化时限或取消
+Source sync time limit or cancellation,源同步时间限制或取消
+Source task is already queued or this run identity was used,源任务已排队或已使用此运行标识
+Source task is not allowlisted,源任务未列入允许名单
+Source timestamp must carry timezone,源时间戳必须携带时区
+Stock Reposting Settings,物料成本价追溯调整设置
+Stock Settings,库存设置
+Subscription Settings,订阅设置
+Supplier,供应商
+Support Settings,售后支持设置
+System Settings,系统设置
+Total,总计
+Unable to load totals,无法加载总计
+amount,金额
+api token,API令牌
+applicant,申请人
+application type,应用类型
+application type raw,应用程序类型原始
+approved at,批准于
+approved by,批准者
+associate,同事
+bank account,银行账户
+bank amount,银行金额
+bank currency,银行货币
+bank reference,银行参考号
+blocked,被阻止
+cashier root,收银员根
+changed since,自从改变
+claim token,领取令牌
+claimed at,声称于
+claimed by,声称由
+company,公司
+company mappings,公司地图
+create,创建
+currency,货币
+cursor,光标
+eligible,符合资格
+enabled,已启用
+event key,事件键
+expense,费用
+expense fingerprint,费用指纹
+external_internal,external_internal
+fingerprint,指纹
+goods,货物
+history fingerprint,历史指纹
+history json,历史 json
+internal_local,internal_local
+invalid source pagination,源分页无效
+invalid source schema,无效的源架构
+issues,问题
+journal entry,日记条目
+last error,最后一个错误
+last sync at,上次同步时间为
+mapping json,映射 json
+mixed,混合的
+operation,操作
+paid amount,支付金额
+party,聚会
+party type,聚会类型
+payee name,收款人姓名
+payment,付款
+payment date,付款日期
+payment key,支付密钥
+payment source id,支付源id
+pending amount,待处理金额
+preview fingerprint,预览指纹
+processing,加工
+provenance json,出处 json
+purchase_reversal_progress,purchase_reversal_progress
+recognition,认可
+reconcile,调和
+registered by,注册者
+reimbursement,报销
+remark,备注
+request date,请求日期
+request fingerprint,请求指纹
+reversal fingerprint,反转指纹
+reversal key,反转键
+reversal reason,逆转原因
+reversed at,逆转于
+reversed by,逆转为
+review,评论
+source,来源
+source company,来源公司
+source id,源ID
+source json,源 json
+source request failed,源请求失败
+source response too large,源响应太大
+source sheet,源表
+source status,来源状态
+source system,源系统
+source version,源版本
+status,状态
+summary,总结
+terms json,术语 json
+trade_custody,trade_custody
+unclassified,未分类
+unknown reversal stage,未知逆转阶段
+until,直到
+updated at,更新于
+{0} {1} {2} {3} {4}。{5},{0} {1} {2} {3} {4}。{5}
+{0} {1} {2} · {3} {4} {5},{0} {1} {2} · {3} {4} {5}
+{0} {1} {2} · {3} {4} {5} · {6} {7} {8},{0} {1} {2} · {3} {4} {5} · {6} {7} {8}
+{0} {1} · {2} {3},{0} {1} · {2} {3}
+{0} · {1},{0} · {1}
+{0}{1},{0}{1}
+{0}；{1},{0}；{1}
+Sent via Deeplinkerp,通过 Deeplinkerp 发送
+在第 {0} 行下方新增一行,在第 {0} 行下方新增一行
+末尾新增,末尾新增
+字段仍在校验，请稍后再新增行,字段仍在校验，请稍后再新增行
+已清除本表筛选，以显示新增行,已清除本表筛选，以显示新增行
+正在新增一行…,正在新增一行…
+新增行未完成,新增行未完成
+请检查当前输入后重试,请检查当前输入后重试
+新增行已撤回，请核对当前单据后重试,新增行已撤回，请核对当前单据后重试
+新行仍在当前单据中，请检查后再操作,新行仍在当前单据中，请检查后再操作
+新行可能仍在当前单据中，请检查后再操作,新行可能仍在当前单据中，请检查后再操作
+上次保存结果未确认，请先重试原请求或核对已有草稿。,上次保存结果未确认，请先重试原请求或核对已有草稿。
+保存收款草稿,保存收款草稿
+保存结果未确认，请重试原请求，勿重复新增。,保存结果未确认，请重试原请求，勿重复新增。
+原请求已有保存记录，但当前无法读取草稿。请联系财务核对，勿重复新增。,原请求已有保存记录，但当前无法读取草稿。请联系财务核对，勿重复新增。
+发现已有收款草稿，请选择继续编辑；另一笔真实收款请另行新增。,发现已有收款草稿，请选择继续编辑；另一笔真实收款请另行新增。
+另记一笔收款,另记一笔收款
+尚有未保存的收款资料或附件，是否放弃本次编辑？,尚有未保存的收款资料或附件，是否放弃本次编辑？
+已保存的凭证,已保存的凭证
+已有多张收款草稿，请先选择要继续编辑的草稿。,已有多张收款草稿，请先选择要继续编辑的草稿。
+已有待编辑草稿，请核对后再保存；本次尚未修改该草稿。,已有待编辑草稿，请核对后再保存；本次尚未修改该草稿。
+当前单据不可在订单内编辑，请打开完整付款单。,当前单据不可在订单内编辑，请打开完整付款单。
+打开完整付款单,打开完整付款单
+收付款方式,收付款方式
+收款凭证,收款凭证
+收款单已提交或取消，请刷新后核对。,收款单已提交或取消，请刷新后核对。
+收款备注,收款备注
+收款字段无效，请刷新后重试。,收款字段无效，请刷新后重试。
+收款操作失败，请核对后重试。,收款操作失败，请核对后重试。
+收款日期,收款日期
+收款草稿与当前订单、客户或公司不一致。,收款草稿与当前订单、客户或公司不一致。
+收款草稿已保存，尚未计入已到账；可继续编辑或打开完整付款单审核提交。,收款草稿已保存，尚未计入已到账；可继续编辑或打开完整付款单审核提交。
+收款草稿未保存，请核对后重试。,收款草稿未保存，请核对后重试。
+收款账户,收款账户
+收款金额,收款金额
+收款金额必须是大于 0 的有效数字。,收款金额必须是大于 0 的有效数字。
+收款金额超过订单当前可分配余额，或按币种精度取整后为 0。,收款金额超过订单当前可分配余额，或按币种精度取整后为 0。
+收起,收起
+新增收款,新增收款
+本次保存结果尚未确认。关闭后请先核对草稿，勿重复录入同一笔收款。是否关闭？,本次保存结果尚未确认。关闭后请先核对草稿，勿重复录入同一笔收款。是否关闭？
+正在读取收款资料…,正在读取收款资料…
+此收款包含跨币种、工作流或复杂核销，请在完整付款单处理。,此收款包含跨币种、工作流或复杂核销，请在完整付款单处理。
+没有创建收款草稿的权限。,没有创建收款草稿的权限。
+确认这是另一笔真实收款，需要新增独立草稿？,确认这是另一笔真实收款，需要新增独立草稿？
+继续编辑草稿,继续编辑草稿
+编辑收款草稿,编辑收款草稿
+草稿不代表已到账；财务审核与提交请使用完整付款单。,草稿不代表已到账；财务审核与提交请使用完整付款单。
+草稿已保存，但页面刷新失败。请核对该草稿，勿重复新增。,草稿已保存，但页面刷新失败。请核对该草稿，勿重复新增。
+订单未提交、已关闭或暂停，不能录入收款。,订单未提交、已关闭或暂停，不能录入收款。
+订单金额为 0，请先核实价格；未分配预收款请在完整付款单处理。,订单金额为 0，请先核实价格；未分配预收款请在完整付款单处理。
+请填写收款日期和收款账户。,请填写收款日期和收款账户。
+请等待附件上传完成，或移除失败文件。,请等待附件上传完成，或移除失败文件。
+重试保存,重试保存
+银行流水号,银行流水号
+银行流水日期,银行流水日期
+此收款涉及本位币换算、税费、工作流或复杂核销，请在完整付款单处理。,此收款涉及本位币换算、税费、工作流或复杂核销，请在完整付款单处理。
+当前浏览器不支持安全随机标识，请升级浏览器后重试。,当前浏览器不支持安全随机标识，请升级浏览器后重试。
+上次提交结果未确认，请先重试原请求，勿重复提交。,上次提交结果未确认，请先重试原请求，勿重复提交。
+原请求已有处理记录，但当前单据状态或权限已变化。请联系财务核对，勿重复提交。,原请求已有处理记录，但当前单据状态或权限已变化。请联系财务核对，勿重复提交。
+已提交收款,已提交收款
+当前草稿不可在订单内提交，请打开完整付款单核对权限或审批设置。,当前草稿不可在订单内提交，请打开完整付款单核对权限或审批设置。
+提交收款,提交收款
+提交结果未确认，请重试原请求，勿重复提交。,提交结果未确认，请重试原请求，勿重复提交。
+收款已提交，但页面刷新失败。请核对该收款单，勿重复提交。,收款已提交，但页面刷新失败。请核对该收款单，勿重复提交。
+收款已提交，已按原生规则记账并更新订单预付款汇总。,收款已提交，已按原生规则记账并更新订单预付款汇总。
+收款已提交，相关记账和订单预付款汇总以 ERP 记录为准。,收款已提交，相关记账和订单预付款汇总以 ERP 记录为准。
+收款未提交，请核对后重试。,收款未提交，请核对后重试。
+收款草稿已保存，尚未计入已到账；可继续编辑或由有权限的财务人员提交。,收款草稿已保存，尚未计入已到账；可继续编辑或由有权限的财务人员提交。
+确认提交收款单 {0}，金额 {1} {2}？提交后将按原生规则记账，并更新订单预付款汇总。,确认提交收款单 {0}，金额 {1} {2}？提交后将按原生规则记账，并更新订单预付款汇总。
+草稿不代表已到账；保存后可由有权限的财务人员提交。,草稿不代表已到账；保存后可由有权限的财务人员提交。
+请先保存或核对未确认的收款资料和附件，再提交草稿。,请先保存或核对未确认的收款资料和附件，再提交草稿。
+重试提交,重试提交
+正在上传…,正在上传…
+财务驳回,财务驳回
+确认驳回此销售订单？,确认驳回此销售订单？
+正在驳回销售订单...,正在驳回销售订单...
+驳回未完成，请核对 ERP 订单和 CRM 状态后重试。,驳回未完成，请核对 ERP 订单和 CRM 状态后重试。
+财务操作资格核验失败，请重新选择或刷新后重试。,财务操作资格核验失败，请重新选择或刷新后重试。
+不可驳回：{0},不可驳回：{0}
+驳回,驳回
+运营支出 OA 企业 ID 未配置或格式无效,运营支出 OA 企业 ID 未配置或格式无效
+运营支出 OA 企业 ID 配置缺少已缓存来源，请管理员核查,运营支出 OA 企业 ID 配置缺少已缓存来源，请管理员核查
+运营支出 OA 分页未前进，请管理员核查,运营支出 OA 分页未前进，请管理员核查
+运营支出 OA 分页来源身份不符，请管理员核查,运营支出 OA 分页来源身份不符，请管理员核查
+运营支出 OA 分页游标无效，请重新开始同步,运营支出 OA 分页游标无效，请重新开始同步
+运营支出 OA 精确查询身份不符，请管理员核查,运营支出 OA 精确查询身份不符，请管理员核查
+运营支出 OA 读取地址配置无效,运营支出 OA 读取地址配置无效
+运营支出 OA 读取暂不可用，请管理员检查服务与配置,运营支出 OA 读取暂不可用，请管理员检查服务与配置
+运营支出 OA 返回协议无效，请管理员核查,运营支出 OA 返回协议无效，请管理员核查
+运营支出 OA 返回身份或时间无效，请管理员核查,运营支出 OA 返回身份或时间无效，请管理员核查
+运营支出 OA 附件分页未前进，请管理员核查,运营支出 OA 附件分页未前进，请管理员核查
+运营支出 OA 附件清单协议无效，请管理员核查,运营支出 OA 附件清单协议无效，请管理员核查
+运营支出 OA 附件清单超过本次上限，请管理员核查,运营支出 OA 附件清单超过本次上限，请管理员核查
+运营支出 OA 附件清单身份不符，请管理员核查,运营支出 OA 附件清单身份不符，请管理员核查
+运营支出 OA 附件清单身份无效，请管理员核查,运营支出 OA 附件清单身份无效，请管理员核查
+运营支出 OA 附件精确查询身份无效，请管理员核查,运营支出 OA 附件精确查询身份无效，请管理员核查
+运营支出 OA 核对超过本次上限，请管理员核查,运营支出 OA 核对超过本次上限，请管理员核查
+运营支出 OA 缺失来源过多，已停止撤回判定，请管理员核查,运营支出 OA 缺失来源过多，已停止撤回判定，请管理员核查
+预览件,预览件
+文件质量待核对,文件质量待核对
+运营支出 OA 审批编号核对身份不符，请管理员核查,运营支出 OA 审批编号核对身份不符，请管理员核查
+运营支出 OA 审批编号核对身份重复，请管理员核查,运营支出 OA 审批编号核对身份重复，请管理员核查
+运营支出 OA 审批编号核对超过本次上限，请管理员核查,运营支出 OA 审批编号核对超过本次上限，请管理员核查
+运营支出 OA 读取触发限流，请稍后重试,运营支出 OA 读取触发限流，请稍后重试
+OA 接口限流，将在下次计划同步重试,OA 接口限流，将在下次计划同步重试
+当前来源模式,当前来源模式
+OA 新接口,OA 新接口
+旧出纳接口,旧出纳接口
+未返回，请核对部署版本,未返回，请核对部署版本
+OA 审批接口地址,OA 审批接口地址
+当前来源地址,当前来源地址
+当前手动同步仍读取旧出纳接口；新 OA 接口需启用站点来源模式。,当前手动同步仍读取旧出纳接口；新 OA 接口需启用站点来源模式。
+出纳接口密钥,出纳接口密钥
+请先保存公司映射，再预览,请先保存公司映射，再预览
+出纳接口密钥未配置：OA 审批可同步，付款与员工归属待核对。,出纳接口密钥未配置：OA 审批可同步，付款与员工归属待核对。
+当前预览 {0} 条，法律公司待核对 {1} 条。未映射来源仅导入待核对缓存，确认公司前不能办理财务业务。,当前预览 {0} 条，法律公司待核对 {1} 条。未映射来源仅导入待核对缓存，确认公司前不能办理财务业务。
+当前仅预览首批来源，后续分页可能还有待核对记录。,当前仅预览首批来源，后续分页可能还有待核对记录。
+我已核对当前预览；未映射来源仅以待核对状态导入，确认启用同步,我已核对当前预览；未映射来源仅以待核对状态导入，确认启用同步
+请先确认法律公司，再办理财务处理,请先确认法律公司，再办理财务处理
+请先预览并确认当前同步内容,请先预览并确认当前同步内容
+请先保存当前同步设置，再预览,请先保存当前同步设置，再预览
+请先取得当前同步预览并确认待核对来源处理方式,请先取得当前同步预览并确认待核对来源处理方式
+范围：法律公司 {0},范围：法律公司 {0}
+范围：全部可访问公司（页头当前公司不限制此页）,范围：全部可访问公司（页头当前公司不限制此页）
+历史公司待复核,历史公司待复核
+付款证据待核对,付款证据待核对
+审批证据待同步,审批证据待同步
+当前 OA 范围：中国区域 {0} 至 {1} 的 {2} 类指定审批模板。申请额可能包含审批中或未通过记录。,当前 OA 范围：中国区域 {0} 至 {1} 的 {2} 类指定审批模板。申请额可能包含审批中或未通过记录。
+按法律公司查看申请与付款,按法律公司查看申请与付款
+法律公司 / 归属,法律公司 / 归属
+申请单数,申请单数
+已核实付款额,已核实付款额
+没有符合条件的申请,没有符合条件的申请
+归属待核对的金额不计入任何子公司；申请和付款不等于 ERP 已入账费用，入账金额请以总账为准。,归属待核对的金额不计入任何子公司；申请和付款不等于 ERP 已入账费用，入账金额请以总账为准。
+历史归属待复核,历史归属待复核
+历史法律公司归属待复核；已有财务确认的记录不能改动公司。,历史法律公司归属待复核；已有财务确认的记录不能改动公司。
+已有财务确认，无法在此修改法律公司；请由财务核查历史归属与映射。,已有财务确认，无法在此修改法律公司；请由财务核查历史归属与映射。
+重新确认法律公司,重新确认法律公司
+公司汇总包含所有快捷标签；日期筛选按申请日期，付款额为所选申请的累计已核实付款。,公司汇总包含所有快捷标签；日期筛选按申请日期，付款额为所选申请的累计已核实付款。
+复核公司,复核公司
+公司归属状态,公司归属状态
+来源组织,来源组织
+公司归属状态筛选无效,公司归属状态筛选无效
+已确认,已确认
+物料需求视图,物料需求视图
+MES 待发料,MES 待发料
+全部需求,全部需求
+申请日期起,申请日期起
+申请日期止,申请日期止
+需求日期起,需求日期起
+需求日期止,需求日期止
+物料需求明细,物料需求明细
+展开 / 收起物料需求明细,展开 / 收起物料需求明细
+物料需求明细读取失败，请重试。,物料需求明细读取失败，请重试。
+需求数量,需求数量
+已处理数量,已处理数量
+已发料数量,已发料数量
+剩余数量,剩余数量
+型号,型号
+成品货号,成品货号
+生产批次号,生产批次号
+订单数量,订单数量
+需求量,需求量
+物料具体明细,物料具体明细
+物料需求明细行号,物料需求明细行号
+待发料,待发料
+已发料,已发料
+全部,全部
+拖动或按方向键调整列宽,拖动或按方向键调整列宽
+编码/名称/规格,编码/名称/规格
+规格/颜色,规格/颜色
+入库数量（库存单位）,入库数量（库存单位）
+目标仓过账时点库存,目标仓过账时点库存
+Zero Receipt Confirmation,零数量入库确认单
+Zero Receipt Confirmation Item,零数量入库确认明细
+确认日期,确认日期
+确认时间,确认时间
+原入库类型,原入库类型
+零收货原因,零收货原因
+实际收到 0 的物料,实际收到 0 的物料
+物料号,物料号
+目标仓库,目标仓库
+实际收到数量,实际收到数量
+记录零数量入库,记录零数量入库
+本单仅记录实际收到 0，不生成库存流水或会计分录。,本单仅记录实际收到 0，不生成库存流水或会计分录。
+请先选择公司并填写至少一行物料。,请先选择公司并填写至少一行物料。
+零数量入库确认只接受数量为 0 的明细；正数入库请使用原生库存单。,零数量入库确认只接受数量为 0 的明细；正数入库请使用原生库存单。
+零数量入库确认需要目标仓库，且不能填写来源仓库。,零数量入库确认需要目标仓库，且不能填写来源仓库。
+没有创建零数量入库确认单的权限。,没有创建零数量入库确认单的权限。
+请填写零收货原因。,请填写零收货原因。
+零数量入库确认单需要 1 至 100 行物料。,零数量入库确认单需要 1 至 100 行物料。
+零数量入库确认单仅支持入库类型。,零数量入库确认单仅支持入库类型。
+第 {0} 行实际收到数量必须为 0。,第 {0} 行实际收到数量必须为 0。
+第 {0} 行需要物料和目标仓库。,第 {0} 行需要物料和目标仓库。
+第 {0} 行物料不可用于库存确认。,第 {0} 行物料不可用于库存确认。
+第 {0} 行目标仓库不属于所选公司或不可使用。,第 {0} 行目标仓库不属于所选公司或不可使用。
+没有提交物料移动单的权限。,没有提交物料移动单的权限。
+仅新建的入库单可记录零数量收货。,仅新建的入库单可记录零数量收货。
+来源说明,来源说明
+无物料需求单时请说明入库来源。,无物料需求单时请说明入库来源。
+物料需求单,物料需求单
+物料需求单明细,物料需求单明细
+无物料需求单的明细需要填写来源说明。,无物料需求单的明细需要填写来源说明。
+第 {0} 行物料需求单来源无效。,第 {0} 行物料需求单来源无效。
+第 {0} 行物料需求单明细与物料不匹配。,第 {0} 行物料需求单明细与物料不匹配。
+第 {0} 行物料需求单明细无法唯一确定。,第 {0} 行物料需求单明细无法唯一确定。
+第 {0} 行物料、目标仓库和来源重复。,第 {0} 行物料、目标仓库和来源重复。
+OA 审批接口,OA 审批接口
+保存设置会停用同步，并使已有同步预览失效。,保存设置会停用同步，并使已有同步预览失效。
+运营支出已改用 OA 接口，请刷新页面后重试,运营支出已改用 OA 接口，请刷新页面后重试
+此历史附件不属于 OA 归档，请在原系统核对,此历史附件不属于 OA 归档，请在原系统核对
+此历史申请尚未关联 OA 实例，请核对原单,此历史申请尚未关联 OA 实例，请核对原单
+OA 接口尚未提供可核验的付款历史，付款登记待核对,OA 接口尚未提供可核验的付款历史，付款登记待核对
+OA 审批任务格式无效，请核对原单,OA 审批任务格式无效，请核对原单
+OA 审批身份或状态不一致，请核对原单,OA 审批身份或状态不一致，请核对原单
+OA 审批任务身份缺失或重复，请核对原单,OA 审批任务身份缺失或重复，请核对原单
+累计已付,累计已付
+剩余待付,剩余待付
+采购出纳接口设置,采购出纳接口设置
+采购出纳接口密钥,采购出纳接口密钥
+密钥已配置；输入新密钥以更换。,密钥已配置；输入新密钥以更换。
+密钥尚未配置。,密钥尚未配置。
+采购出纳接口密钥已保存,采购出纳接口密钥已保存
+采购出纳接口密钥格式无效,采购出纳接口密钥格式无效
+审批尚未通过，请核对,审批尚未通过，请核对
+申请来源已移除或范围变化，请核对钉钉原单,申请来源已移除或范围变化，请核对钉钉原单
+缓存 OA 身份无效，请管理员核查,缓存 OA 身份无效，请管理员核查
+缓存 OA 身份重复，请管理员核查,缓存 OA 身份重复，请管理员核查
+A review note is required,请填写核对说明
+Access to all subsidiaries in this approval is required to view its attachments,查看整单附件需要拥有该审批涉及的全部子公司权限
+Accounting and Legal Services,会计及法律服务
+Accounts permission is required,需要财务权限
+Active,有效
+Active Applications,有效申请
+Adjust the filters or check Data Review for incomplete records,请调整筛选条件，或到数据核对页查看待完善记录
+Air Freight,空运
+All Categories,全部类别
+All Issues,全部问题
+All Statuses,全部状态
+All Subsidiaries,全部子公司
+Allocation between subsidiaries required,多主体待分摊
+Amount,金额
+Amount requires review,金额待核对
+Amounts are summed by expense line; application counts are distinct,金额按费用明细汇总，申请数量按审批单去重
+Annual Bonus,年终奖
+Applicant,申请人
+Application Amount,申请金额
+Application Date,申请日期
+Application Timestamp,申请时间
+Applications,申请数
+Applications in Approval,审批中申请额
+Applications to Review,待核对申请
+Approval Instance ID,审批实例 ID
+Approval Number,审批单号
+Approval Source,审批来源
+Approval Status,审批状态
+Approval Timeline,审批进度
+Approval source changed; synchronize before reading attachments,审批来源已变化，请同步后再读取附件
+Approval source is unavailable; synchronize again,审批来源不可用，请重新同步
+Approved,已审批
+Approved Application Amount,已审批申请额
+Attachment download failed; refresh or synchronize the source,附件下载失败，请刷新页面或同步来源
+Attachment integrity verification failed,附件完整性校验失败
+Attachment is unavailable or not archived,附件不可用或尚未归档
+Attachment presence does not confirm payment,附件存在不代表付款已完成
+Beneficiary,收款人
+Bonus,奖金
+Business Timezone,业务时区
+CFE (Electricity),CFE（电费）
+Calculation Basis,统计口径
+Categories,类别
+Clear Subcategory,清除子类筛选
+Company,公司
+Company Assignment Basis,公司归属依据
+Configuration Version,配置版本
+Confirm Expense Period,确认费用期间
+Corporation ID,企业 ID
+Correct the subsidiary allocation in OA before assigning a company,请先在 OA 修正多主体金额分摊，再确认公司
+Courier,快递
+Currency,币种
+Currency requires review,币种待核对
+Custom Period,自定义期间
+Data Review,数据核对
+Date Basis,日期口径
+Department,部门
+Download,下载
+Duplicate source entity mapping,来源主体映射重复
+Each currency is reported separately,各币种分别统计，不跨币种合计
+Enable Mexico Expense Sync,启用墨西哥费用同步
+Entity Kind,主体类型
+Entity Mapping Key,主体映射标识
+Expense Application Details,费用申请详情
+Expense Application Register,费用申请台账
+Expense Category,费用类别
+Expense Composition,费用构成
+Expense Description,事项说明
+Expense Details,支出明细
+Expense Entity,费用承担主体
+Expense Overview,支出概览
+Expense Period,费用所属期间
+Expense Period End,费用期间结束
+Expense Period Start,费用期间开始
+Expense Period Type,费用期间类型
+Expense Reports,统计报表
+Expense Subcategory,费用子类
+Expense Trend,费用趋势
+Expense category requires review,费用分类待核对
+Expense entities are mapped explicitly to ERP subsidiaries,费用承担主体需明确映射到 ERP 子公司
+Expense line confirmed,费用明细已确认
+Expense line not found,费用明细不存在
+Expense period required,费用期间缺失
+Expense source changed; reload and review again,费用来源已变化，请刷新后重新核对
+Expenses by Subsidiary,子公司费用分布
+"Expenses by subsidiary, category and reporting period",按子公司、费用类别和所属期间查看支出情况
+Export Excel,导出 Excel
+Export exceeds 20000 rows; narrow the filters,导出超过 20000 行，请缩小筛选范围
+Federal Taxes,联邦税
+Fonacot,Fonacot 劳动消费基金
+General Taxes,税费
+Half Monthly,半月
+Header and detail totals do not match,表头与明细金额不一致
+In Approval,审批中
+Invalid Mexico expense filters,墨西哥费用筛选条件无效
+Invalid OA template cursor,OA 模板分页游标无效
+Invalid attachment identity,附件标识无效
+Invalid business timezone,业务时区无效
+Invalid expense category,费用分类无效
+Invalid expense period or reporting month,费用期间或归属月份无效
+Invalid expense report,费用报表无效
+Invalid pagination,分页参数无效
+Invalid reporting month,归属月份无效
+Invalid review issue,核对问题类型无效
+Invalid search text,搜索内容无效
+Invalid source line key,来源明细标识无效
+Invalid subsidiary mappings,子公司映射配置无效
+Invalid synchronization setting,同步设置无效
+Key Attachments,关键凭证
+Last Successful Sync,最近成功同步
+Last Sync Error,最近同步错误
+Load OA Attachments,读取 OA 附件
+Loading,加载中
+Loading Mexico expenses,正在加载墨西哥费用支出
+Mapping Version,映射版本
+Mappings use the exact source entity label and kind; department names never imply a company,请按来源主体原名和类型配置映射；部门名称不会自动对应公司
+Mexico Expense Company Map,墨西哥费用公司映射
+Mexico Expense Line,墨西哥费用明细
+Mexico Expense Settings,墨西哥费用设置
+Mexico Expense Source,墨西哥费用审批来源
+Mexico Expense Sync Failed,墨西哥费用同步失败
+Mexico Expense Synchronization,墨西哥费用同步设置
+Mexico Expense Trend,月度支出趋势
+Mexico Expenses,支出（MX）
+Mexico Personnel Expenses,薪酬人事分析
+Mexico Subsidiary Expenses,子公司支出对比
+Mexico approval scan exceeds the configured page limit,墨西哥审批扫描超过配置的分页上限
+Mexico expense records can only be changed through the workbench,墨西哥费用记录只能通过专用工作台修改
+Mexico expense synchronization failed; retry or contact an administrator,墨西哥费用同步失败，请重试或联系管理员
+Mexico expenses could not be loaded,墨西哥费用支出加载失败
+Missing expense periods are listed by application month for review only,缺少费用期间的记录仅在核对页按申请月份展示
+Monthly,月度
+Next,下一页
+No approval timeline available,暂无审批进度记录
+No archived attachments,暂无已归档附件
+No expenses match the current filters,没有符合当前条件的费用记录
+Not Archived,尚未归档
+Not Confirmed,待确认
+Not Mapped,未映射
+Not Synchronized,尚未同步
+Not permitted to access this subsidiary,无权访问该子公司
+Not permitted to export Mexico expenses,无权导出墨西哥费用支出
+Not permitted to read Mexico expenses,无权查看墨西哥费用支出
+OA approvals do not prove actual payment,OA 审批通过不代表实际付款
+OA synchronization snapshot changed; restart the scan,OA 同步快照已变化，请重新开始扫描
+OA template cursor did not advance,OA 模板分页游标未前进
+OA template response identity mismatch,OA 模板响应来源身份不符
+Ocean Freight,海运
+Only a System Manager can configure Mexico expense synchronization,仅系统管理员可配置墨西哥费用同步
+Only an Accounts Manager can confirm expense periods,仅财务经理可确认费用期间
+Only authorized subsidiary lines are shown; the full approval and attachments require access to all subsidiaries,仅展示已授权子公司的明细；查看整单审批和附件需要全部相关子公司权限
+Only confirmed expense lines are included,仅汇总已确认的费用明细
+Open Data Review,查看待核对项
+Open Native Report,打开标准报表
+Original Amount,来源原始金额
+Payment Terms,付款条件
+"Payroll is summarized by subsidiary, category and period; no employee details",薪酬人事按子公司、类别和期间汇总，不含个人工资明细
+Personnel Expenses,薪酬人事
+Personnel Share,薪酬人事占比
+Planned Payment Date,计划付款日期
+Previous,上一页
+Process Code,审批模板编码
+Professional Services,专业服务
+Raw Source JSON,原始来源 JSON
+Refresh,刷新
+Rejected,已驳回
+Remunerations and Personnel,薪酬人事
+Rent,租金
+Reporting Month,归属月份
+Reporting periods are confirmed independently from planned payment dates,费用期间需单独确认，不从计划付款日推定
+Reports include confirmed expense lines in the selected approval status,报表仅包含符合所选审批状态的已确认明细
+Requires Review,待核对
+Reset,重置
+Retry,重试
+Review Issues,核对问题
+Review Note,核对说明
+Review State,核对状态
+Review saved; source issues still require attention,核对已保存，来源问题仍需处理
+Reviewed At,核对时间
+Reviewed By,核对人
+Reviewed Source Fingerprint,已核对来源指纹
+Salary,工资
+Save Review,保存核对
+Save Settings,保存设置
+"Search approval number, entity or description",搜索审批单号、主体或事项
+Search expenses,搜索费用
+Select a category to view its details,点击类别查看对应明细
+Settings changed; reload and try again,配置已变化，请刷新后重试
+Settings saved; cached records will be rechecked,设置已保存，缓存记录将重新核对
+Shared approvals are summed by line and counted once,多公司审批按明细分别归属，申请数量去重统计
+Six months of confirmed expense lines,近六个月已确认费用明细
+Social Contributions,社保
+Source Entity,来源主体
+Source Issues,来源问题
+Source Key,来源唯一标识
+Source Line Key,来源明细唯一标识
+Source Row Fingerprint,来源行指纹
+Source Row ID,来源行 ID
+Source Table ID,来源表格 ID
+Source Version,来源版本
+"Source amount, currency and allocation errors must be corrected in OA and synchronized again",来源金额、币种和分摊问题需在 OA 修正后重新同步
+Source changed; review again,来源已变化，需重新核对
+Source form requires review,来源表单结构待核对
+Source row identity requires review,来源明细行标识待核对
+Subsidiary,子公司
+Subsidiary Mappings,子公司映射
+Subsidiary mapping required,子公司待映射
+Sync Cursor,同步游标
+Sync Page Count,同步分页数
+Sync Snapshot,同步快照
+Synchronization Settings,同步设置
+Synchronization queued; refresh after the background job finishes,同步任务已排队，请在后台任务完成后刷新
+Synchronize Now,立即同步
+Taxes and Contributions,税费
+Terminated,已终止
+The Mexico approval corporation is not enabled in the OA connection,OA 连接尚未启用墨西哥审批所属企业
+This expense line was removed from the source; refresh the page,该费用明细已从来源移除，请刷新页面
+Too many source lines; use the filtered expense list,来源明细过多，请使用筛选后的费用列表
+Transport and Logistics,运输物流
+Unclassified,未分类
+Unconfirmed records are excluded from subsidiary charts and reports,待核对记录不计入子公司图表和已确认报表
+Unknown,未知
+Utilities and Operations,公用运营
+View Expense Details,查看费用明细
+Visible Expense Amount,当前可见明细金额
+Water,水费
+Weekly,周度
+Withdrawn,已撤回
+{0} applications,{0} 笔申请
+{0} applications · {1} expense lines,{0} 笔申请 · {1} 条费用明细
+pending,审批中
+approved,已审批
+rejected,已驳回
+terminated,已终止
+withdrawn,已撤回
+unknown,未知
+personnel,薪酬人事
+tax,税费
+utilities,公用运营
+logistics,运输物流
+services,专业服务
+entity,费用承担主体
+department,部门
+mapping,配置映射
+manual,人工确认
+month,月度
+half_month,半月
+week,周度
+custom,自定义期间
+confirmed,已确认
+needs_review,待核对
+Amount incomplete,金额待完整核对
+Application Timestamp (UTC),申请时间（UTC）
+Access to all mapped subsidiaries is required to manage synchronization,管理同步需要拥有全部已映射子公司的访问权限
+MX Finance Approval Time,MX财务审批通过时间
+MX Finance Approval Date,MX财务审批通过日期
+Awaiting MX Finance approval,等待MX财务审批通过
+Finance approval evidence requires review,财务审批依据待核对
+Finance Approved,财务已通过
+Reporting months follow MX Finance approval in the business timezone,按业务时区下MX财务审批通过时间归属月份
+Expenses require MX Finance approval and valid subsidiary allocation before reporting,MX财务审批通过且子公司归属等信息完整后计入报表
+Review Expense Line,核对费用明细
+Only an Accounts Manager can review expense lines,仅财务经理可以核对费用明细
+Expense periods follow MX Finance approval and cannot be entered manually,费用期间按MX财务审批通过时间自动归属，不可手工填写
+Expense Period Version,费用归期版本
+Expense period recalculation pending,费用期间待重算
+Expense periods are being recalculated; view Data Review and retry after recalculation,费用期间尚未完成重算，请在数据核对中查看，重算完成后重试
+Start Date,开始日期
+End Date,结束日期
+Date Range,时间范围
+Enter a valid start and end date; the start date must not be after the end date,请填写有效的开始和结束日期，开始日期不能晚于结束日期
+Confirmed expenses within the selected date range by month,所选日期范围内已确认费用，按月汇总
+Expenses awaiting period assignment are listed by application date for review only,尚未归期的费用仅在核对页按申请日期展示
+Approval Form,审批表
+All Approval Forms,全部审批表
+Operating Expenses,运营支出
+Expense Requests,费用支出
+Purchase Expenses,采购支出
+Invalid approval form,无效的审批表
+This approval form is not connected yet; no data is available,该审批表尚未接入，暂无数据
+Clear Expense Category,清除费用分类
+Administrative Expenses,管理费用
+Selling Expenses,销售费用
+Employee Benefits,职工福利
+MRO Purchases,MRO采购
+Order Purchases,订单采购
+Investment Purchases,投资采购
+Service Purchases,服务采购
+Project Purchases,项目开发采购
+Approval Details,审批业务详情
+Approval Templates,审批模板
+Business Category,业务分类
+Salary Type,工资类型
+Templates Initialized,模板已初始化
+Zero amount requires review,零金额待核对
+Mexico Expense Template,墨西哥支出审批模板
+Template Name,模板名称
+Finance Node Names,财务节点名称（每行一个）
+Finance Activity IDs,财务节点ID（每行一个）
+Field Mapping JSON,差异字段映射 JSON
+Enabled,启用
+Invalid approval template,审批模板配置无效
+Invalid template field mapping,模板字段映射无效
+Finance nodes are required,请配置财务审批节点
+Approval template is not configured,审批模板尚未配置
+Approval instance identity conflicts with another template,审批实例与其他模板的来源身份冲突
+Duplicate or unauthorized approval template,审批模板重复或企业未获授权
+An existing template cannot change approval form,已有模板不能更改审批分类
+Disable historical templates instead of removing them,历史模板请停用，不可删除
+No sample approvals found; save this template disabled first,暂无样例审批，请先保存为停用状态
+Template fields require mapping before synchronization can be enabled,模板字段需要配置映射后才能启用同步
+Production Type,生产类型
+Execution Region,执行地区
+Application Type,申请类型
+Source Department,来源部门
+Delivery Date,交付日期
+Budget Snapshot,申请时预算金额
+Used Budget Snapshot,申请时预算已用金额
+Finance Status,财务状态
+Supporting item details; amounts are not added again,以下为辅助明细，金额不重复计入汇总
+Select one template to preview. Disable historical templates instead of deleting them. Field mappings use logical names and component ID arrays.,勾选一个模板后预览；历史模板请停用而非删除。差异映射填写逻辑字段名及组件 ID 数组。
+Preview Selected Template,预览所选模板
+Select exactly one template,请勾选一个模板
+operating,运营支出
+expense,费用支出,Mexico Expense Template
+purchase,采购支出
+administration,管理费用
+selling,销售费用
+procurement,采购支出
+This Month,本月
+Reset Filters,重置筛选
+Today,今天
+Last 3 Months,近三个月
+Last 180 Days,近180天
+"Select a start date, then an end date",先选择开始日期，再选择结束日期
+Select an end date,请选择结束日期
+Could not update the date range. Please try again.,无法更新时间范围，请重试。
+Restore this month and reset all filters,恢复本月日期，并重置全部筛选
+Cancel,取消
+Yes,是
+No,否
+Reporting Currency,折算币种
+Original Currency,原始币种
+Converted Amount,折算金额
+Exchange Rate,汇率
+Exchange Rate Date,汇率日期
+Exchange Rate Basis,汇率口径
+Estimated Conversion,暂估折算
+Finance Approval Month,财务审批月份
+Application Month,申请月份
+Month-start rates by finance approval month; pending approvals use application month estimates,按财务审批月份月初汇率折算；未通过财务审批的按申请月份暂估
+Pending approvals are converted using application-month opening rates (estimated),未通过财务审批的申请按申请月份月初汇率暂估折算
+Invalid reporting currency,折算币种无效
+The exchange rate service is unavailable; install Overseas Costing or contact the administrator,汇率服务不可用，请安装海外成本模块或联系管理员
+Month-start exchange rate unavailable: {0} to CNY on {1}. Conversion is paused; retry after the rate is available.,无法获取 {1} 的 {0} 兑人民币月初汇率，已暂停折算，请在汇率可用后重试。
+Open Original in DingTalk,打开钉钉原单
+Classification Fields JSON,分类字段层级 JSON
+Source Classification Path,来源分类路径
+Source Classification Key,来源分类标识
+Source classification requires review,来源分类待核对
+Exact Source Classification,精确匹配来源分类
+Filtered by source classification,已按来源分类筛选
+Clear Source Classification,清除来源分类筛选
+No Further Classification,未填写下级分类
+Ordered levels of component IDs; IDs in one level are alternative branches. Leave blank to use template defaults.,按层级顺序填写组件 ID 数组，同一层的 ID 为不同分支；留空使用模板默认配置。
+Other Source Categories,其他来源分类
+source_other,其他来源分类
+Subsidiary Aliases,子公司历史名称
+Maintain historical names under each subsidiary. Entity and department aliases are separate. Changes take effect after Save Settings.,按子公司维护历史名称，费用承担主体与部门分别映射。点击“保存设置”后生效。
+{0} aliases,{0} 个历史名称
+No aliases configured,暂无历史名称
+Edit Aliases,编辑历史名称
+Historical Source Names,来源历史名称
+Apply to Settings,应用到设置
+Unmapped Source Names,未映射来源名称
+"Suggestions do not assign a company. Select the subsidiary and add the alias, then Save Settings to recheck existing details.",建议不会自动分配公司。请选择子公司并添加历史名称，再保存设置，系统将重新核对已有明细。
+Unable to load unmapped names,无法加载未映射名称
+Missing Source Entity,来源主体缺失
+Included in Settings,已加入设置
+Complete the source information first,请先补充来源信息
+Select Subsidiary,请选择子公司
+Add Alias,添加历史名称
+Suggested Subsidiaries,建议子公司
+No unmapped names,暂无未映射名称
+Invalid mapping page,无效的映射列表页码
+Expense Lines,费用明细数
+Loading...,加载中…
+Confirmed Expenditure,已确认支出
+Subsidiaries Included,纳入子公司数
+Applications Requiring Review,待核对申请
+Known Amount Requiring Review,待核对可确定金额
+{0} lines have unconfirmed amounts,{0} 条明细金额待确认
+Report Scope,统计范围
+Confirmed expense lines only; financial approval is not proof of payment.,仅统计已确认明细；财务审批通过不代表实际付款完成。
+Review items cover active applications. Items without a finance period use application dates; they are not added to confirmed totals. Amounts before finance approval use estimated conversion.,待核对事项覆盖有效申请，未归期项目按申请日期定位，不并入已确认合计；未通过财务审批的金额采用暂估折算。
+Period Comparison,期间对比
+Previous complete calendar period,与上一段完整月份比较
+Same period of previous month,与上月同期比较
+Previous equal-length period,与前一段等长日期范围比较
+Comparison Period,本次对比期间
+Previous Period,上期
+Change Amount,增减金额
+Change Rate,增减率
+No prior-period base,无上期基数
+No comparable elapsed period,暂无可对比的已发生期间
+Subsidiary Ranking,子公司支出排名
+Share,占比
+No confirmed expenses,暂无已确认支出
+Monthly Expenditure,月度支出
+Partial Month,非完整月份
+Largest Subsidiary Changes,子公司支出变化排行
+Largest Category Changes,费用类别变化排行
+Current: {0} confirmed applications; previous: {1}. Unsynchronized or unconfirmed records are excluded from comparisons.,本期纳入 {0} 笔已确认申请，上期 {1} 笔；尚未同步或确认的记录不在对比范围内。
+Restore six complete months and reset filters,恢复最近六个完整月份并重置筛选
+Show All Matching Details,显示全部符合条件的明细
+Subtotal,小计
+View Review Items,查看待核对事项
+Management analysis is unavailable or data changed. Refresh to retry; the summary table remains available.,管理分析暂不可用或数据已更新，请刷新重试；下方汇总表仍可查看。
+Expenditure Analysis,支出分析
+Analysis Dimension,分析维度
+By Subsidiary,按子公司
+By Month,按月份
+China Operating Expenses,支出（CN）
+Expense Scope,支出归属范围
+Scope Reason,归属说明
+Non-Mexico Expenses,非墨西哥支出
+mx,墨西哥
+non_mx,非墨西哥
+excluded,已排除
+Invalid expense scope,支出归属范围无效
+A reason is required for non-Mexico expenses; leave the subsidiary empty,非墨西哥支出必须填写归属说明，子公司留空
+Remove Rule,移除规则
+No rules configured,尚未配置规则
+Use source rules only for names with a stable expense scope. Review mixed-use departments line by line.,来源规则仅用于归属固定的名称；服务多个公司的部门请逐条核对。
+Back to MX Expenses,返回墨西哥支出
+View Non-Mexico Expenses,查看非墨西哥支出
+Excluded from MX totals and pending reviews. Original approval details are retained.,不计入墨西哥汇总及待核对数量，原审批明细完整保留。
+Excluded from MX statistics,已排除墨西哥统计
+MX Scope Amount,墨西哥范围金额
+Non-Mexico Amount,非墨西哥金额
+Personnel Analysis,薪酬人事分析
+CN statistics are not connected yet,CN 数据统计尚未接入
+CN filters are ready; statistics and currency conversion will be connected later,CN 筛选界面已准备好，数据统计和币种折算将在后续接入
+Open Operating Workbench,打开运营办理工作台
+CN workspace could not be loaded,无法加载 CN 工作台
+Awaiting data connection,待接入数据
+Budget,预算
+Budget Amount,预算金额
+Social Insurance,社保
+Subsidiary Expense Distribution,子公司支出分布
+Budget Management,预算管理
+"CN totals use application dates and original currencies. Verified payments are cumulative for the selected applications, not payments made during this period or posted expenses.",CN 按申请日期、原始币种统计。已核实付款为所选申请的累计付款，不代表本期支付或已入账费用。
+Pending Review,待核对
+Known subtotal,已知部分合计
+No matching applications,没有符合条件的申请
+Verified Payments,已核实付款
+Remaining to Pay,剩余待付
+Subsidiary Application and Payment Distribution,子公司申请与付款分布
+Attribution Pending Review,归属待核对
+Unconfirmed company amounts remain in a separate review group and are not assigned to a subsidiary.,公司归属未确认的金额单独列入待核对分组，不分配到任何子公司。
+Monthly Applications and Payments,月度申请与付款
+Application Type Composition,申请类型构成
+Search,搜索
+"Search approval number, applicant or description",搜索审批单号、申请人或摘要
+Company Review,公司归属核对
+All,全部
+Unmapped,未映射
+Needs Reconfirmation,需要重新确认
+Confirmed,已确认
+Export failed. Please retry.,导出失败，请重试。
+Original Currencies,按原币分列
+Only operating expenses are connected. Budget and purchase statistics are not included yet.,当前仅接入运营支出，预算和采购支出暂未纳入统计。
+Operating expenses could not be loaded,运营支出加载失败
+Configure between 1 and 100 approval templates.,请配置 1 至 100 个审批模板。
+Invalid approval template.,审批模板格式无效。
+Template names and unique PROC codes are required.,请填写模板名称和不重复的 PROC 流程编码。
+Disable historical templates instead of deleting or replacing their process codes.,历史模板请停用，不要删除或替换流程编码。
+Sync settings changed. Reload before saving.,同步设置已被修改，请重新加载后再保存。
+Enable at least one approval template before previewing sync.,请至少启用一个审批模板后再预览同步。
+CN operating templates accept China payment requests and reimbursements. Disable historical templates instead of deleting them.,CN 运营模板仅接入中国地区的付款申请和费用报销；历史模板请停用，不要删除。
+Company Historical Names,公司历史名称
+{0} historical names,{0} 个历史名称
+Select Company,选择公司
+Operating Expense Approval Template,运营支出审批模板
+Add Historical Name,添加历史名称
+Synchronize Data,同步数据
+Operating Expense Synchronization,运营支出同步
+Saving settings pauses synchronization. Review and enable the updated configuration in Synchronize Data.,保存设置后同步会暂停，请在“同步数据”中核对并启用新配置。
+Settings saved. Continue in Synchronize Data.,设置已保存，请在“同步数据”中继续操作。
+Budget Execution Analysis,预算执行分析
+Budget Overview,预算概览
+Budget Details,预算明细
+Budget Data Review,预算数据核对
+Sync Settings,同步设置
+This total contains operating expenses only. Select Budget to view plans and quotas separately; purchase statistics are not connected yet.,此合计仅包含运营支出。选择“预算”可查看预算申请和额度；采购支出统计尚未接入。
+Synchronize Budget Ledger,同步预算台账
+Budget Sync Settings,预算同步设置
+Cashier Processing Date,出纳办理日期
+Cashier Processed Amount,出纳已办理金额
+Cashier Processed Applications,出纳已办理申请
+Included Subsidiaries,纳入子公司数
+Subsidiary Cashier Processing Distribution,子公司出纳办理分布
+Monthly Cashier Processing,月度出纳办理
+Cashier Processing Month,出纳办理月份
+"Counts application amounts once after all CN cashier tasks have completed and agreed, using the last completion date in China time. This is cashier processing, not verified bank payments. Missing completion evidence is excluded; synchronize data to refresh it.",仅统计国内出纳节点全部完成且同意的申请，每笔申请按最后完成日期（中国时区）计入一次申请金额。此口径为出纳已办理金额，不等同于银行实付金额；缺少完成依据的申请不计入，可同步数据更新。
+OA approval tasks do not provide actual payment amounts. Verified payments and remaining balances stay pending review until payment evidence is available; pending review does not mean zero or unpaid.,OA 审批节点未提供逐笔实际付款金额。缺少付款依据时，已核实付款与剩余待付显示待核对；待核对不代表金额为零，也不代表尚未付款。
+Some cashier completion dates have not been synchronized. Use Synchronize Data to refresh them; current statistics include only applications with completion evidence.,部分申请的出纳办理时间尚未同步。请点击“同步数据”补齐，当前统计仅包含已有办理依据的申请。
+Cashier completion data is not synchronized. Synchronize data before exporting.,出纳办理数据尚未同步完整，请先同步数据再导出。
+CN Cash Journal Entry,日记账
+Transaction Date,流水日期
+Receipt or Payment,收支方向
+income,收入
+Cash or Bank Account,收付款账户
+Choose an enabled cash or bank account belonging to the selected company.,请选择所选公司下已启用的现金或银行账户。
+Uses the account currency. No currency conversion is performed.,按账户币种登记，不进行汇率换算。
+Transaction Details,流水明细
+Manually recorded receipts and payments. Saving does not create accounting entries or update OA payment statistics.,手工登记收支流水，保存不生成会计分录，也不更新 OA 付款统计。
+Summary,摘要
+Counterparty,收付款对象
+Bank Reference or Receipt Number,银行流水号或收据号
+Supporting Document,凭证附件
+Choose whether this entry is a receipt or a payment.,请选择收入或支出。
+A transaction summary is required.,请填写流水摘要。
+Amount must be greater than zero and have no more than two decimal places.,金额必须大于零，且最多保留两位小数。
+The entry currency must match the selected account currency.,流水币种必须与所选账户币种一致。
+Remarks,备注
+Transaction Summary,摘要
+income,收入,CN Cash Journal Entry
+expense,支出,CN Cash Journal Entry
+Journal Notes,备注
+DingTalk Approval Number,钉钉审批号
+Journal Description,说明
+Additional Details,更多信息
+Amounts are recorded in the selected currency without conversion.,按所选币种登记金额，不进行换算。
+Choose a non-group company for the cash journal.,请选择非集团公司登记日记账。
+Choose a valid currency for the cash journal.,请选择有效的日记账币种。
+Description and DingTalk approval number must be text.,说明和钉钉审批号必须是文本。
+Save or discard the edited rows before changing the view.,请先保存或撤销已编辑的行，再切换视图。
+Select a company and currency to record cash transactions.,请选择公司和币种，开始登记日记账。
+No transactions match these filters.,没有符合筛选条件的流水。
+Could not load cash transactions. Please refresh and try again.,日记账读取失败，请刷新后重试。
+"Enter a date, receipt or payment, and an amount greater than zero.",请填写日期、选择收入或支出，并输入大于零的金额。
+Row not saved. Your edits have been kept; check the error and retry.,该行未保存，已保留填写内容，请检查错误后重试。
+Add Row,新增一行
+Discard Changes,撤销修改
+Page {0},第 {0} 页
+Actions,操作
+Details,详情
+Save,保存
+Saved,已保存
+Synchronize Budget Data,同步预算数据
+Month Range,月份范围
+Start Month,起始月份
+End Month,结束月份
+Last Month,上月
+This Year,本年
+Cross-region expense allocation,跨区支出归属
+CN Expenses,支出（CN）
+MX Expenses,支出（MX）
+Other scope,其他范围
+Awaiting allocation,待确认归属
+Original expense line,原始费用明细
+Statistical scope,统计归属
+Allocated original amount,分配原币金额
+CN management category,CN 管理费用类别
+Save allocation,保存归属
+Rebuild from current source lines,按当前来源明细重新填写
+Cross-region allocation requires review,跨区支出归属需要重新核对
+Open an expense approval to create its cross-region allocation.,请打开一笔支出审批，设置其跨区支出归属。
+Allocate every original line in its original currency. Split a line by adding rows; its allocated amounts must equal its original amount. CN uses the application month; MX requires its finance approval date. Approval does not confirm payment.,请按原币分配每条原始明细。需要分摊时可添加行，每条明细的分配合计必须等于原金额。CN 按申请月统计，MX 需要财务通过日期。审批通过不代表实际付款。
+Invalid expense allocation,支出归属设置无效
+Correct source amounts and line identities before allocating expenses,请先修正来源金额与明细身份，再分配支出归属
+Select an authorized subsidiary for the allocation,请选择有权访问的承担子公司；MX 仅支持墨西哥公司
+Select a management category for CN allocations,请为 CN 支出选择管理费用类别
+Other and pending allocations must not specify a subsidiary or category,其他范围和待确认归属不能指定子公司或类别
+Management categories apply only to CN allocations,管理费用类别仅适用于 CN 支出
+Allocated amounts must equal each original line amount,每条明细的分配合计必须等于原始金额
+Cross-region allocations require access to every subsidiary,跨区支出归属设置要求拥有全部子公司访问权限
+Expense allocation storage is not installed. Run the application migration.,尚未安装支出归属存储，请先执行应用迁移。
+Expense allocation limit exceeded,支出归属记录超过查询上限
+Expense approval is unavailable,该支出审批不可用
+Refresh approvals before allocating this source,请先刷新审批，再设置该来源的支出归属
+Expense allocation changed; reload and review again,支出归属已被修改，请重新加载并核对
+Use cross-region allocation to review this approval,请通过跨区支出归属设置核对该审批
+Expense allocations can only be changed through the workbench,支出归属只能通过工作台修改
+Expense allocations cannot be deleted; update the allocation instead,支出归属不能删除，请更新归属设置
+Expense allocation belongs to another OA connection; restore or reconcile the source first,支出归属属于其他 OA 连接，请先恢复或核对来源
+Approval source,审批来源
+Allocation State,归属状态
+Expense Facts,支出来源事实
+Expense Allocations,支出归属分配
+Template Snapshot,模板快照
+OA Connection Fingerprint,OA 连接指纹
+MX Finance approval,MX 财务审批
+MX finance activity IDs,MX 财务节点 ID
+MX finance node names,MX 财务节点名称
+Use exact node names or activity IDs from the approval. Leave empty to keep MX allocations awaiting finance confirmation.,请填写审批中准确的财务节点名称或 ID；留空时 MX 支出将保持待财务确认。
+Invalid finance node configuration,财务节点配置无效
+Allocated Subsidiary,分配承担子公司
+Approval Source Key,审批来源标识
+Source Corporation ID,来源企业 ID
+Source Snapshot,来源快照
+Regional Expense Allocation,跨区支出归属
+Detail row,明细行
+Open,打开
+CN management analysis exceeds 50000 detail lines. Narrow the configured scope.,CN 管理分析明细超过 50000 条，请缩小配置范围。
+Expense ownership is being updated automatically. Please wait.,正在自动更新费用归属，请稍候。
+Automatically assigned by company country. Edit only for exceptions.,已按公司档案国家自动归属，仅特殊情况需要手工调整。
+Automatically assigned by company country. Saving changes creates a manual exception.,已按公司档案国家自动归属。保存修改后，该审批将采用人工分摊。
+This approval uses a saved manual allocation.,该审批使用已保存的人工分摊。
+Back to All Subsidiaries,返回全部子公司
+Back to Subsidiary Analysis,返回子公司分析
+"Compare confirmed expenses only. Missing history, unfinished synchronization or review items in either period prevent a reliable comparison.",仅比较已确认费用；历史数据不足、同步未完成或任一期存在待核对记录时，暂不比较。
+Comparison Dates,对比日期
+Comparison unavailable,暂不可比
+Expense Lines Requiring Review,待核对明细
+Month to Date,本月累计
+Next Month,下个月
+No authorized subsidiaries,没有可查看的子公司
+Previous Month,上个月
+Recent Six Months,近六个月
+Subsidiary Expenditure Overview,子公司支出总览
+Through the selected month; select a month to view confirmed details,截至所选月份；点击月份查看已确认明细
+Unassigned expenses are not included in subsidiary totals,未归属费用不计入各子公司合计
+Unassigned subsidiary: {0} lines,未归属公司：{0} 条
+{0} authorized subsidiaries; sorted by confirmed expenditure,共 {0} 家授权子公司，按已确认支出排序
+{0} lines,{0} 条
+Unassigned subsidiary expenses,未归属公司的费用
+Expenditure by Approval Form,各类审批支出
+Selected Period,所选期间
+Historical exchange rates are unavailable. Refresh to retry; selected-period totals remain available.,历史期间汇率暂不可用，请刷新重试；所选期间汇总仍可查看。
+The reporting period cannot start in the future,统计期间不能从未来日期开始
+Data Status,数据状态
+Data Needs Attention,数据待完善
+Selected sources have completed synchronization,所选数据来源已完成同步
+Some selected sources have not completed synchronization,部分所选数据来源尚未完成同步
+Through {0},截至 {0}
+View explanation,查看说明
+There are insufficient confirmed records in one of the comparison periods,其中一个比较期间缺少足够的已确认记录
+Review items in either period prevent a reliable comparison,比较期间存在待核对记录，暂不能可靠比较
+Review {0} expense lines,核对 {0} 条费用明细
+View {0} lines awaiting finance,查看 {0} 条待财务明细
+Including {0} unassigned,其中未归属 {0} 条
+Expense Follow-up,待处理
+Needs Review,待核对
+Awaiting Finance,待财务
+"Unassigned expenses are included in review counts, but not in subsidiary expenditure totals.",未归属明细已包含在待核对数量中，不计入各子公司支出合计。
+No Records,暂无记录
+Subsidiaries ({0}),子公司（{0}）
+Expenditure Share,支出占比
+Trend unavailable,趋势暂不可用
+OA Incremental Sync State,OA 增量同步状态
+OA synchronization storage requires a site migration.,OA 同步存储需要更新站点结构，请联系管理员执行迁移。
+Expense Management,支出管理
+Journal Category,类别
+Journal Subcategory,二级明细
+Journal Detail Category,三级明细
+Income,收入
+Expense,支出
+Running Balance,逐笔余额
+Journal currency must match the account currency.,日记账币种必须与账户币种一致。
+Enter a date and a positive amount in either income or expense.,请填写日期，并仅在收入或支出一列填写正金额。
+Journal source fields cannot be edited.,不允许修改日记账来源字段。
+Source Row Key,来源行标识
+Source Book,来源账簿
+Source Row Order,来源顺序
+Journal Period,账期
+Edit,编辑
+All Months,全部月份
+Single Month,单月
+Transaction Month,交易月份
+Apply Period,应用账期
+This amount cannot be edited safely in the ledger.,该金额超出表内安全编辑范围。
+Opening Balance,期初余额
+Total Income,收入合计
+Total Expense,支出合计
+Closing Balance,期末余额
+Visible transactions: {0},可见流水：{0}
+Enter both months in YYYY-MM format.,请按 YYYY-MM 格式填写起止月份。
+The start month must not be after the end month.,起始月份不能晚于结束月份。
+AI Assistant,AI 助手,Permission assignment
+AI assistant settings and business query features.,AI 助手设置与业务查询功能。,Permission assignment
+Accounting,会计核算,Permission assignment
+Accounting archive preparation and enquiries.,会计档案整理与查询。,Permission assignment
+Accounting archive staff,会计档案人员,Permission assignment
+"Accounting documents, receivables, payables and financial reports.",会计单据、应收应付与财务报表。,Permission assignment
+Accounting staff,会计人员,Permission assignment
+Accounting supervision and financial configuration.,会计业务管理与财务配置。,Permission assignment
+Add to current form,添加到当前表单,Permission assignment
+Administrator uses framework-wide privileges; the selected role list does not represent its full access.,Administrator 使用框架级管理权限；已选角色列表不能代表其全部访问能力。,Permission assignment
+All business groups,全部业务分组,Permission assignment
+"Asset records, depreciation and asset movements.",资产台账、折旧与资产变动。,Permission assignment
+Assets,资产,Permission assignment
+Assign permissions by job responsibility,按岗位职责分配权限,Permission assignment
+Auditors,审计人员,Permission assignment
+Authorized production release staff,获授权的生产放行人员,Permission assignment
+Authorized technical administrators,获授权的技术管理员,Permission assignment
+Automatic assignment and other automation rules.,自动分配及其他自动化规则。,Permission assignment
+Automation,自动化规则,Permission assignment
+Batch processing of supported business documents.,对支持的业务单据进行批量处理。,Permission assignment
+"Bills of materials, work orders and production processing.",物料清单、工单与生产作业。,Permission assignment
+Blog posts and related website content.,博客文章与相关网站内容。,Permission assignment
+Budget and expense management features supplied by the installed app.,已安装应用提供的预算与支出管理功能。,Permission assignment
+Bulk transactions,批量业务处理,Permission assignment
+Business group,业务分组,Permission assignment
+Buying,采购,Permission assignment
+CRM,客户关系,Permission assignment
+"CRM and ERP data exchange, settings and integration logs.",CRM 与 ERP 数据交换、配置及集成日志。,Permission assignment
+CRM integration,CRM 集成,Permission assignment
+Cashier processing in the China finance extension.,中国财务扩展中的出纳业务。,Permission assignment
+Cashiers,出纳人员,Permission assignment
+Check the actual binding to Sales Production Release Permission before assigning this role.,分配前请核对该角色是否实际绑定“销售生产放行许可”。,Permission assignment
+China Finance,中国财务,Permission assignment
+"China accounting vouchers, reconciliation, tax and closing.",中国会计凭证、对账、税务与结账。,Permission assignment
+"China finance configuration, closing and financial controls.",中国财务配置、结账与财务管控。,Permission assignment
+Communication,沟通记录,Permission assignment
+Communication records linked to business documents.,关联业务单据的沟通记录。,Permission assignment
+Configure company / warehouse scope,配置公司／仓库数据范围,Permission assignment
+Contacts,联系人,Permission assignment
+Contacts and addresses shared by business documents.,业务单据共用的联系人与地址。,Permission assignment
+Content editors,内容编辑人员,Permission assignment
+Controls module navigation. Checking a module does not grant document operations or data access.,控制模块入口显示；勾选模块不会授予单据操作或数据访问权限。,Permission assignment
+"Country, region and geographical reference data.",国家、地区与地理基础资料。,Permission assignment
+"Custom fields, forms and system customization.",自定义字段、表单与系统定制。,Permission assignment
+"Custom filters, Desk enhancements and login integrations.",自定义筛选、工作台增强与登录集成。,Permission assignment
+"Customer issues, service requests and support follow-up.",客户问题、服务请求与售后跟进。,Permission assignment
+"Customer issues, support and service follow-up.",客户问题、售后支持与服务跟进。,Permission assignment
+Customer or supplier portal features.,客户或供应商门户功能。,Permission assignment
+Customer service staff,客服人员,Permission assignment
+Customer service supervision and service configuration.,客服业务管理与服务配置。,Permission assignment
+Customer service supervisors,客服主管,Permission assignment
+Customization,自定义配置,Permission assignment
+Daily accounting documents and financial processing.,日常会计单据与财务业务处理。,Permission assignment
+Daily human resources records and processing.,日常人事资料与人事业务处理。,Permission assignment
+Daily purchasing documents and supplier follow-up.,日常采购单据与供应商跟进。,Permission assignment
+Daily sales documents and customer follow-up.,日常销售单据与客户跟进。,Permission assignment
+Daily work in the China finance extension.,中国财务扩展中的日常核算工作。,Permission assignment
+DeepLinkERP business extensions,DeepLinkERP 业务扩展,Permission assignment
+Delivery staff,配送人员,Permission assignment
+Delivery supervision and delivery configuration.,配送业务管理与配送配置。,Permission assignment
+Delivery supervisors,配送主管,Permission assignment
+Delivery trips and delivery coordination.,配送行程与配送协调。,Permission assignment
+Desktop message and notification features.,桌面消息与通知功能。,Permission assignment
+Desktop notifications,桌面通知,Permission assignment
+Document approval workflows and state transitions.,单据审批工作流与状态流转。,Permission assignment
+Draft notifications,单据规则通知,Permission assignment
+ERP and MES production and inventory integration.,ERP 与 MES 的生产及库存集成。,Permission assignment
+ERPNext integrations,ERPNext 集成,Permission assignment
+Electronic business data exchange features.,电子业务数据交换功能。,Permission assignment
+Electronic data interchange,电子数据交换,Permission assignment
+Email,邮件,Permission assignment
+"Email accounts, messages and related settings.",邮件账户、邮件消息与相关设置。,Permission assignment
+Employee self-service and related personal records.,员工自助服务及相关个人记录。,Permission assignment
+Employees,员工,Permission assignment
+Equipment maintenance and service records.,设备维护保养与服务记录。,Permission assignment
+"Equipment maintenance plans, visits and service records.",设备保养计划、维护访问与服务记录。,Permission assignment
+External service connections and integration settings.,外部服务连接与集成设置。,Permission assignment
+Filters and login extensions,筛选与登录扩展,Permission assignment
+Finance and tax,财务与税务,Permission assignment
+Finance supervisors,财务主管,Permission assignment
+Financial review and audit enquiries; check actual write and export permissions.,财务复核与审计查询；请核对实际写入及导出权限。,Permission assignment
+For: {0},适用：{0},Permission assignment
+From template: {0},来自岗位模板：{0},Permission assignment
+General tools and utility records.,通用工具与辅助业务记录。,Permission assignment
+Geographical data,地理基础资料,Permission assignment
+Human resources staff,人事人员,Permission assignment
+Human resources supervision and configuration.,人事业务管理与配置。,Permission assignment
+Human resources supervisors,人事主管,Permission assignment
+Integration features provided by ERPNext.,ERPNext 提供的集成功能。,Permission assignment
+Integrations,系统集成,Permission assignment
+Inventory and production,库存与生产,Permission assignment
+Inventory supervision and management of stock documents.,库存业务管理与库存单据管理。,Permission assignment
+Inventory supervisors,库存主管,Permission assignment
+Item master data maintainers,物料主数据维护人员,Permission assignment
+"Items, warehouses, stock movements and inventory enquiries.",物料、仓库、库存移动与库存查询。,Permission assignment
+Job permission templates,岗位权限模板,Permission assignment
+Job template,岗位模板,Permission assignment
+Job templates: {0},岗位模板：{0},Permission assignment
+Key responsibility,关键职责,Permission assignment
+Knowledge base articles and content maintenance.,知识库文章与内容维护。,Permission assignment
+"Leads, opportunities and customer relationship work.",线索、商机与客户关系维护。,Permission assignment
+Loading template sources...,正在读取岗位模板来源……,Permission assignment
+MES integration,MES 集成,Permission assignment
+Mailing list administrators,邮件群发管理员,Permission assignment
+Mailing lists and newsletter publishing.,邮件列表与群发邮件发布。,Permission assignment
+Maintenance,维护保养,Permission assignment
+Maintenance of interface translations.,界面翻译维护。,Permission assignment
+Maintenance of items and related master data.,物料与相关主数据维护。,Permission assignment
+Maintenance of shared sales master data.,销售共用主数据维护。,Permission assignment
+Maintenance staff,维护保养人员,Permission assignment
+Maintenance supervision and service configuration.,维护保养业务管理与服务配置。,Permission assignment
+Maintenance supervisors,维护保养主管,Permission assignment
+Manufacturing,生产制造,Permission assignment
+Manufacturing supervision and production configuration.,生产业务管理与生产配置。,Permission assignment
+Mobile operations,移动作业,Permission assignment
+Mobile warehouse and on-site operations.,移动端仓库与现场作业。,Permission assignment
+Module visibility,模块入口显示,Permission assignment
+Module visibility template,模块显示模板,Permission assignment
+No job template selected; roles are assigned individually.,尚未选择岗位模板，当前按角色逐项分配。,Permission assignment
+No matching items,没有匹配的项目,Permission assignment
+None,无,Permission assignment
+OA purchase collaboration,OA 采购协同,Permission assignment
+OA purchase requests and related purchasing collaboration.,OA 采购申请与相关采购协同。,Permission assignment
+Other / needs explanation,其他／待补充说明,Permission assignment
+"Overseas cost batches, allocation and related procurement.",海外成本批次、成本分摊与关联采购。,Permission assignment
+Overseas cost workbench access; related document permissions still apply.,海外成本工作台访问；仍需相关业务单据权限。,Permission assignment
+Overseas costing,海外成本核算,Permission assignment
+Overseas costing staff,海外成本核算人员,Permission assignment
+Portal,门户,Permission assignment
+Posting of accounting vouchers in the China finance extension.,中国财务扩展中的会计凭证过账。,Permission assignment
+Preparation of accounting vouchers in the China finance extension.,中国财务扩展中的会计凭证编制。,Permission assignment
+Preview and add job template,预览并添加岗位模板,Permission assignment
+Preview job template,预览岗位模板,Permission assignment
+"Print formats, print settings and output configuration.",打印格式、打印设置与输出配置。,Permission assignment
+Printing and formats,打印与格式,Permission assignment
+Production orders and daily manufacturing operations.,生产工单与日常生产作业。,Permission assignment
+Production staff,生产人员,Permission assignment
+Production supervisors,生产主管,Permission assignment
+Project staff,项目人员,Permission assignment
+Project supervision and project configuration.,项目业务管理与项目配置。,Permission assignment
+Project supervisors,项目主管,Permission assignment
+Projects,项目,Permission assignment
+Projects and operations,项目与运营,Permission assignment
+"Projects, tasks and daily project follow-up.",项目、任务与日常项目跟进。,Permission assignment
+"Projects, tasks and project follow-up.",项目、任务与项目跟进。,Permission assignment
+Purchasing,采购管理,Permission assignment
+Purchasing staff,采购人员,Permission assignment
+Purchasing supervision and management of purchasing documents.,采购业务管理与采购单据管理。,Permission assignment
+Purchasing supervisors,采购主管,Permission assignment
+Purpose not documented yet. Check actual permissions and related business settings.,用途说明待补充，请查看实际权限及相关业务设置。,Permission assignment
+Quality Management,质量管理,Permission assignment
+"Quality goals, procedures and review records.",质量目标、质量流程与评审记录。,Permission assignment
+"Quality inspections, goals and quality management records.",质量检验、质量目标与质量管理记录。,Permission assignment
+Quality staff,质量人员,Permission assignment
+Regional,区域化功能,Permission assignment
+Regional business features and localization.,区域业务功能与本地化配置。,Permission assignment
+Report administrators,报表管理员,Permission assignment
+Review of accounting vouchers in the China finance extension.,中国财务扩展中的会计凭证审核。,Permission assignment
+Roles define operations. Module visibility controls navigation. User Permissions restrict records such as companies and warehouses.,角色决定操作能力，模块显示控制导航入口，用户权限限制公司、仓库等数据范围。,Permission assignment
+Roles follow the selected templates. Updating a shared template also affects its other users.,角色由所选岗位模板统一管理；修改共用模板也会影响使用它的其他用户。,Permission assignment
+Roles retained,保留角色,Permission assignment
+Roles to add,新增角色,Permission assignment
+Roles to remove,移除角色,Permission assignment
+Rule-based business document notifications.,按规则发送业务单据通知。,Permission assignment
+SMS administrators,短信管理员,Permission assignment
+SMS sending and related configuration.,短信发送与相关配置。,Permission assignment
+Sales Production Release Operator,销售生产放行操作员,Permission assignment
+Sales and customer service,销售与客服,Permission assignment
+"Sales documents, customers and sales analysis.",销售单据、客户与销售分析。,Permission assignment
+Sales master data maintainers,销售主数据维护人员,Permission assignment
+Sales staff,销售人员,Permission assignment
+Sales supervision and management of sales documents.,销售业务管理与销售单据管理。,Permission assignment
+Sales supervisors,销售主管,Permission assignment
+Save the user first to inspect the saved permission configuration.,请先保存用户，再查看已保存的权限配置。,Permission assignment
+Script maintenance that can affect system behavior.,脚本维护，可能影响系统运行行为。,Permission assignment
+Search by name or purpose,按名称或用途搜索,Permission assignment
+Selected only,只看已选,Permission assignment
+Selected roles: {0},已选角色：{0},Permission assignment
+Selling,销售,Permission assignment
+Setup,基础设置,Permission assignment
+Shared business settings and basic configuration.,共用业务设置与基础配置。,Permission assignment
+"Shared navigation, sales, purchasing, inventory and expense extensions.",共用导航及销售、采购、库存、支出等业务扩展。,Permission assignment
+Shared report or dashboard configuration.,共用报表或仪表板配置。,Permission assignment
+Shared workspace layout and navigation configuration.,共用工作区布局与导航配置。,Permission assignment
+Stock,库存,Permission assignment
+Stock quantity enquiries,库存数量查询,Permission assignment
+Stock quantity enquiry features supplied by the installed app.,已安装应用提供的库存数量查询功能。,Permission assignment
+Subcontracted orders and supplied materials.,委外订单与供料业务。,Permission assignment
+Subcontracting,委外加工,Permission assignment
+Subcontracting documents and material coordination.,委外单据与供料协调。,Permission assignment
+Subcontracting staff,委外人员,Permission assignment
+Subcontracting supervision and document management.,委外业务管理与单据管理。,Permission assignment
+Subcontracting supervisors,委外主管,Permission assignment
+"Supplier enquiries, purchasing and purchase analysis.",供应商询价、采购与采购分析。,Permission assignment
+Support,售后支持,Permission assignment
+System administrators,系统管理员,Permission assignment
+System and platform,系统与平台,Permission assignment
+"System configuration, users and permission administration.",系统配置、用户与权限管理。,Permission assignment
+System core,系统核心,Permission assignment
+Tax invoice processing and input tax deduction work.,税务发票处理与进项税抵扣业务。,Permission assignment
+Tax staff,税务人员,Permission assignment
+Telephony,电话集成,Permission assignment
+Telephony connections and call-related features.,电话连接与通话相关功能。,Permission assignment
+Template sources could not be read. Check Role Profile read permission and retry by refreshing.,无法读取岗位模板来源，请核对角色配置的读取权限后刷新重试。,Permission assignment
+The selected templates replace individually assigned roles. Review removals before applying. Changes take effect after saving.,所选岗位模板会替换逐项分配的角色，请先核对移除项；保存后生效。,Permission assignment
+This is the current form configuration. Saved permissions and business conditions determine actual access.,这里展示当前表单配置；实际访问能力以保存后的权限和业务条件为准。,Permission assignment
+Translation maintainers,翻译维护人员,Permission assignment
+Unable to preview this template. Check read permission and retry.,无法预览该岗位模板，请核对读取权限后重试。,Permission assignment
+Use Preview and add to review role changes. Selected templates control the complete role list.,可通过“预览并添加”核对角色变化；所选岗位模板决定完整角色列表。,Permission assignment
+"Users, roles and framework management features.",用户、角色与框架管理功能。,Permission assignment
+Utilities,通用工具,Permission assignment
+View permissions,查看权限,Permission assignment
+View saved user permissions,查看已保存的用户权限,Permission assignment
+Visible modules: {0},显示模块：{0},Permission assignment
+Voucher posting staff,凭证过账人员,Permission assignment
+Voucher reviewers,凭证审核人员,Permission assignment
+"Warehouse documents, receipts, issues and stock movements.",仓库单据、收货、发料与库存移动。,Permission assignment
+Warehouse staff,仓库人员,Permission assignment
+Website,网站,Permission assignment
+Website administrators,网站管理员,Permission assignment
+"Website pages, content and website configuration.",网站页面、内容与网站配置。,Permission assignment
+"Website pages, portal content and website settings.",网站页面、门户内容与网站设置。,Permission assignment
+Workflow,审批工作流,Permission assignment
+Workspace administrators,工作区管理员,Permission assignment
+{0} · {1} selected / {2},{0} · 已选 {1}／{2},Permission assignment
+Unable to apply the template. Review the current form before saving or retrying.,无法应用岗位模板，请在保存或重试前核对当前表单。,Permission assignment
+Applying job template...,正在应用岗位模板……,Permission assignment
+About {0},{0}的用途说明,Permission assignment
+View permissions for {0},查看{0}的权限明细,Permission assignment
+Configuration help,配置说明,Permission assignment
+库存重算任务与仓库所属公司不一致,库存重算任务与仓库所属公司不一致
+库存重算不能使用分组仓库,库存重算不能使用分组仓库
+停用仓库仅允许范围未改变的已提交历史重算任务,停用仓库仅允许范围未改变的已提交历史重算任务
+库存重算的总账子任务来源不一致,库存重算的总账子任务来源不一致
+库存重算的总账子任务未完整创建，请核查后重试,库存重算的总账子任务未完整创建，请核查后重试
+
+AI Model Settings,AI 模型设置
+
+Issue Order Number,订单号
+Material Issue Printout,物料出库单
+Stock Issue,出库单
+本次入库数量,本次入库数量
+登记实收 0 件,登记实收 0 件
+系统打印设置由管理员维护，请返回单据进行打印。,系统打印设置由管理员维护，请返回单据进行打印。
+型号待维护,型号待维护
+库位待核,库位待核
+库位待核 {0},库位待核 {0}
+查看 {0} 的库位,查看 {0} 的库位
+{0} 个产品型号 · 当前 {1} 组,{0} 个产品型号 · 当前 {1} 组
+按产品查用料,按产品查用料
+手机型号 / SKU,手机型号 / SKU
+产品 SKU,产品 SKU
+物料清单版本,物料清单版本
+用料层级,用料层级
+底层物料,底层物料
+直接用料,直接用料
+查找 SKU,查找 SKU
+请选择产品 SKU。,请选择产品 SKU。
+没有匹配的产品 SKU。,没有匹配的产品 SKU。
+请选择产品系列，或输入手机型号或 SKU。,请选择产品系列，或输入手机型号或 SKU。
+请选择产品 SKU，或输入更具体的型号。,请选择产品 SKU，或输入更具体的型号。
+墨西哥 BOM 待维护,墨西哥 BOM 待维护
+请选择物料清单版本。,请选择物料清单版本。
+子 BOM 待核对，当前显示直接用料。,子 BOM 待核对，当前显示直接用料。
+BOM 产出量待维护。,BOM 产出量待维护。
+没有可见的用料记录。,没有可见的用料记录。
+每单位用量,每单位用量
+无可见库位,无可见库位
+非库存物料,非库存物料
+{0} 个库位,{0} 个库位
+单位待核对,单位待核对
+没有权限查看产品用料库存。,没有权限查看产品用料库存。
+没有权限查看所选产品。,没有权限查看所选产品。
+没有权限查看所选物料清单。,没有权限查看所选物料清单。
+不支持的物料清单视图。,不支持的物料清单视图。
+是否打印,是否打印
+打印,打印
+不打印,不打印
+请选择是否打印。,请选择是否打印。
+所选打印条件没有已确认的 BOM。,所选打印条件没有已确认的 BOM。
+工艺路线,工艺路线
+请选择是否打印或工艺路线。,请选择是否打印或工艺路线。
+MES 路线用料,MES 路线用料
+暂时无法读取 MES 用料，请稍后重试。,暂时无法读取 MES 用料，请稍后重试。
+ERP 无物料档案,ERP 无物料档案
+MES 配方待核对。,MES 配方待核对。
+编辑库位,编辑库位
+编辑 {0} 的库位,编辑 {0} 的库位
+查看库位库存,查看库位库存
+库位已保存,库位已保存
+后续入库默认使用所选库位。,后续入库默认使用所选库位。
+库存余额已变化，请刷新后重试。,库存余额已变化，请刷新后重试。
+库存余额或库位已变化，请刷新后重试。,库存余额或库位已变化，请刷新后重试。
+库存明细调整库位,库存明细调整库位
+没有该库位的操作权限。,没有该库位的操作权限。
+物料不属于当前库存分类。,物料不属于当前库存分类。
+请选择不同的目标库位。,请选择不同的目标库位。
+来源库位的库存余额与库存流水不一致。,来源库位的库存余额与库存流水不一致。
+More Movement Types,更多类型
+Movement Product and Code,产品 / 物料编码
+Movement Model and Specification,型号 / 规格
+Stock at Source,来源现存
+Stock at Destination,目标现存
+Transfer Quantity,调拨数量
+Receipt Quantity,入库数量
+Issue Quantity,出库数量
+Source Location,来源库位
+Select Source Location,选择库位
+Default Source Warehouse (Optional),默认来源仓（选填）
+"Paste item code and quantity, or add a source location column before quantity.",请粘贴物料编码和数量，或在数量前加一列来源库位。
+Estimated Stock at Destination,预计调入后库存
+Estimated Stock after Receipt,预计库存
+Estimated Stock after Issue,预计出库后库存
+Movement Total,本单合计
+Add Item to Movement,添加物料
+Add multiple,批量添加
+Current Stock {0},当前 {0}
+部分已发料,部分已发料
+已批准,已批准
+待处理,待处理
+领料申请,领料申请
+查看原始字段,查看原始字段
+收起原始字段,收起原始字段
+MES 生产订单,MES 生产订单
+MES 生产单号,MES 生产单号
+这张生产订单的领料申请,这张生产订单的领料申请
+尚未生成 ERP 单据,尚未生成 ERP 单据
+生产订单待核对,生产订单待核对
+通用补料,通用补料
+已关联,已关联
+MES 暂不可用,MES 暂不可用
+MES 生产订单暂时无法读取，请重试,MES 生产订单暂时无法读取，请重试
+产品系列编码,产品系列编码
+生产工序,生产工序
+整单计划产量,整单计划产量
+产量单位,产量单位
+计划完成日期,计划完成日期
+待发数量,待发数量
+发料库位,发料库位
+生产单关联,生产单关联
+本次发料明细,本次发料明细
+型号用途,型号用途
+单据编号与来源,单据编号与来源
+库位库存,库位库存
+本次分摊用量,本次分摊用量
+用料单位,用料单位
+订单明细数量,订单明细数量
+手机型号,手机型号
+成品编码,成品编码
+收起物料,收起物料
+展开全部 {0} 行物料,展开全部 {0} 行物料
+物料读取失败，重试,物料读取失败，重试
+搜索 ODT、产品、物料或型号,搜索 ODT、产品、物料或型号
+筛选本单物料、型号或库位,筛选本单物料、型号或库位
+没有匹配的物料行,没有匹配的物料行
+搜索失败，请重试,搜索失败，请重试
+注塑 ABS 部件前盖,注塑 ABS 部件前盖
+注塑 ABS 部件后盖,注塑 ABS 部件后盖
+注塑 PC 部件,注塑 PC 部件
+注塑 TPU 部件,注塑 TPU 部件
+组装和打包,组装和打包
+单位核对,单位核对
+请核对单位换算,请核对单位换算
+正在读取…,正在读取…
+重试,重试
+黑色,黑色
+橙色,橙色
+原料TPU,原料TPU
+消耗品,消耗品
+未分类,未分类
+原料申请,原料申请
+半成品申请,半成品申请
+申请类别,申请类别
+申请日期,申请日期
+需求日期,需求日期
+MES申请号,MES申请号
+ERP申请号,ERP申请号
+状态,状态
+备料清单,备料清单
+备料状态,备料状态
+库位账存充足,库位账存充足
+库位库存不足,库位库存不足
+待定位,待定位
+超出负责范围,超出负责范围
+库存待核,库存待核
+已发完,已发完
+按物料,按物料
+按库位,按库位
+物料编码数,物料编码数
+待定位项,待定位项
+分摊,分摊
+查看,查看
+见明细,见明细
+{0} 个编码,{0} 个编码
+{0} 等 {1} 类,{0} 等 {1} 类
+{0} 项{1},{0} 项{1}
+每类 {0},每类 {0}
+共用 · {0} 个型号,共用 · {0} 个型号
+{0} 种颜色,{0} 种颜色
+其他有库存的库位,其他有库存的库位
+第 {0} 行请选择实际发料库位。,第 {0} 行请选择实际发料库位。
+覆盖型号,覆盖型号
+Verified Picking Location,已核实发料库位
+确认发料库位,确认发料库位
+核对单位换算,核对单位换算
+联系库位负责人,联系库位负责人
+未查到库位库存,未查到库位库存
+核实可发数量,核实可发数量
+库存够发,库存够发
+发料提示,发料提示
+需确认库位的行数,需确认库位的行数
+未显示发料库位,未显示发料库位
+未匹配到 MES 生产订单,未匹配到 MES 生产订单
+{0}（1 行）,{0}（1 行）
+{0}（{1} 行）,{0}（{1} 行）
+请确认对应的 MES 补料记录,请确认对应的 MES 补料记录
+请确认消耗记录的所属公司,请确认消耗记录的所属公司
+Stock Before Receipt,入库前库存
+搜索库存,搜索库存
+Basic Item Details,基本资料
+Item Properties,物料属性
+Other Identifiers,其他标识
+Purchase and Overseas Cost,采购与海外成本
+不支持的库存筛选条件。,不支持的库存筛选条件。
+Picking Request No,需求单号
+成品明细,成品明细
+分组计划用量,分组计划用量
+未分配,未分配
+查看依据,查看依据,Material Request picking evidence
+Stock movements,物料移动,Stock movement
+New receipt,新建入库,Stock movement
+New issue,新建出库,Stock movement
+New transfer,新建调拨,Stock movement
+Other types,其他类型,Stock movement
+All movements,全部记录,Stock movement
+To process,待办草稿,Stock movement
+Posted movements,已过账,Stock movement
+Cancelled movements,已取消,Stock movement
+Draft,草稿,Stock movement
+Posted,已过账,Stock movement
+Cancelled,已取消,Stock movement
+By document,按单据,Stock movement
+By item line,按物料行,Stock movement
+Movement type,移动类型,Stock movement
+Item code,物料编码,Stock movement
+Material,物料名称,Stock movement
+Specification / color,规格 / 颜色,Stock movement
+Quantity,数量,Stock movement
+Unit,单位,Stock movement
+Source warehouse,发料仓,Stock movement
+Source location,发料库位,Stock movement
+Destination warehouse,收料仓,Stock movement
+Destination location,收料库位,Stock movement
+Select destination location,请选择收料库位,Stock movement
+Status,状态,Stock movement
+Movement date,移动日期,Stock movement
+Receipt date,入库日期,Stock movement
+Issue date,出库日期,Stock movement
+Transfer date,调拨日期,Stock movement
+Movement date from,移动日期（起）,Stock movement
+Movement date to,移动日期（止）,Stock movement
+Action,操作,Stock movement
+Previous,上一页,Stock movement
+Next,下一页,Stock movement
+Search,搜索,Stock movement
+"Item, model, document or location",物料、型号、单号或库位,Stock movement
+Warehouse,仓库,Stock movement
+All types,全部类型,Stock movement
+Receipts,入库,Stock movement
+Issues,出库,Stock movement
+Transfers,调拨,Stock movement
+Other,其他,Stock movement
+More filters,更多筛选,Stock movement
+Clear filters,清除筛选,Stock movement
+Document origin,单据来源,Stock movement
+All origins,全部来源,Stock movement
+Warehouse entry,仓库直接办理,Stock movement
+Material request,领料需求,Stock movement
+MES receipt,MES 入库,Stock movement
+Company,公司,Stock movement
+End date must not precede start date,结束日期不能早于开始日期,Stock movement
+Cannot load movements. Refresh to retry.,未能读取物料移动，请刷新重试。,Stock movement
+Details,明细,Stock movement
+Process,办理,Stock movement
+No matching movements,没有符合条件的物料移动,Stock movement
+documents,张单据,Stock movement
+item lines,行物料,Stock movement
+Quantities are document totals,单据视图显示整单数量,Stock movement
+Loading,正在读取…,Stock movement
+Collapse,收起,Stock movement
+Item lines,物料明细,Stock movement
+Open document,打开单据,Stock movement
+Linked documents,关联单据,Stock movement
+Issue order,发料订单号,Stock movement
+Sales order,销售订单,Stock movement
+Work order,生产工单,Stock movement
+MES receipt number,MES 入库编号,Stock movement
+MES callback,MES 回传,Stock movement
+Awaiting submission,待提交,Stock movement
+No Record,无回传记录,Stock movement
+Pending,待确认,Stock movement
+Failed,回传失败,Stock movement
+Success,已回传,Stock movement
+Unavailable,暂时无法读取,Stock movement
+Standard list,标准列表,Stock movement
+Receipt,入库,Stock movement
+Issue,出库,Stock movement
+Transfer,调拨,Stock movement
+Save draft,保存草稿,Stock movement
+Register receipt,确认入库,Stock movement
+Register issue,确认出库,Stock movement
+Register transfer,确认调拨,Stock movement
+Movement details,移动明细,Stock movement
+Movement time,移动时间,Stock movement
+Document number,单号,Stock movement
+Add one row,添加一行,Stock movement
+Select destination warehouse,请选择收料仓,Stock movement
+No separate location,不分库位,Stock movement
+Select company first,请先选择公司,Stock movement
+Could not set warehouse or location,无法选定仓库或库位，请重试,Stock movement
+Checking stock,查询库存中…,Stock movement
+Cannot read stock,库存查询失败,Stock movement
+Stock not accessible,无法查看库存,Stock movement
+No available warehouses,该公司没有可选仓库,Stock movement
+Cannot load warehouses,无法读取仓库，请重试,Stock movement
+Default issue warehouse,默认发料仓,Stock movement
+Default receipt warehouse,默认收料仓,Stock movement
+Clear default warehouse,清除默认仓,Stock movement
+Select source warehouse,请选择发料仓,Stock movement
+Select source location,请选择发料库位,Stock movement
+Row {0}: select the issue warehouse.,第 {0} 行：请选择发料仓。,Stock movement
+Row {0}: select the issue location.,第 {0} 行：请选择发料库位。,Stock movement
+Row {0}: select the receipt warehouse.,第 {0} 行：请选择收料仓。,Stock movement
+Row {0}: select the receipt location.,第 {0} 行：请选择收料库位。,Stock movement
+Match Approval,匹配审批
+Confirm Match,确认关联
+Unlink Approval,取消关联
+No matching approval found.,未找到匹配的审批。
+Cashier Handling Date,出纳办理日期
+Archived Payment Date,归档回单日期
+Payment Date,付款日期
+This approval match is no longer available. Refresh the journal and choose again.,该审批关联已变化，请刷新日记账后重新选择。
+Use the journal approval matching action to change the link.,请通过日记账的审批匹配操作修改关联。
+Unlink the approval before changing the matched bank details.,请先取消审批关联，再修改流水信息。
+钉钉审批号,钉钉审批号
+打开钉钉原审批,打开钉钉原审批
+缺少可核对的钉钉原审批关联,缺少可核对的钉钉原审批关联
+采购内容,采购内容
+待核对事项,待核对事项
+去核对,去核对
+供应商待确认,供应商待确认
+订单 / 审批 / 供应商 / 物料,订单 / 审批 / 供应商 / 物料
+应付进度,应付进度
+按物流收货,按物流收货
+登记收货,登记收货
+物流批次或审批号,物流批次或审批号
+查关联订单,查关联订单
+追加采购订单,追加采购订单
+查订单,查订单
+核对本次收货,核对本次收货
+每次最多选择 100 张采购订单,每次最多选择 100 张采购订单
+请输入物流编号或采购订单号,请输入物流编号或采购订单号
+没有找到已关联订单，可以按订单号追加,没有找到已关联订单，可以按订单号追加
+没有符合条件的订单,没有符合条件的订单
+只显示前 100 张，请缩小查询范围,只显示前 100 张，请缩小查询范围
+请填写本次收货的物流编号,请填写本次收货的物流编号
+这个审批号有多个物流批次，请按具体批次号查询,这个审批号有多个物流批次，请按具体批次号查询
+按实际收货填写数量；零不入库。兼容订单合并，不兼容订单分别成单。,按实际收货填写数量；零不入库。兼容订单合并，不兼容订单分别成单。
+每张所选采购订单都必须有实收数量；未到货的订单请取消勾选,每张所选采购订单都必须有实收数量；未到货的订单请取消勾选
+按物流收货时请逐行核对本次数量；不收的行填 0,按物流收货时请逐行核对本次数量；不收的行填 0
+每张单据至少需要一行大于零的数量,每张单据至少需要一行大于零的数量
+请填写有效数量；不收该行请填 0,请填写有效数量；不收该行请填 0
+本次数量小于此单位可记录的精度,本次数量小于此单位可记录的精度
+订购物料与服务,订购物料与服务
+订购数量,订购数量
+入库明细,入库明细
+应付明细,应付明细
+查看原单,查看原单
+返回业务明细,返回业务明细
+关联进度不可见，请核对权限或刷新,关联进度不可见，请核对权限或刷新
+查看核对提示,查看核对提示
+待收货数量,待收货数量
+待收货,待收货
+部分收货,部分收货
+已收齐,已收齐
+部分已建应付,部分已建应付
+已全额建应付,已全额建应付
+待建应付,待建应付
+应付草稿,应付草稿
+应付进度不可见,应付进度不可见
+已收货%,已收货%
+本次入库,本次入库
+本次入库金额,本次入库金额
+本次计费数量,本次计费数量
+来源采购订单,来源采购订单
+关联采购入库,关联采购入库
+关联采购应付,关联采购应付
+来源单据,来源单据
+创建采购应付,创建采购应付
+供应商发票号,供应商发票号
+到期日,到期日
+应付单号 / 发票号 / 来源单据,应付单号 / 发票号 / 来源单据
+没有采购入库记录,没有采购入库记录
+登记本票物流到货,登记本票物流到货
+暂无关联单据,暂无关联单据
+请填写有效的物流编号,请填写有效的物流编号
+已有入库草稿未关联本票物流，请先核对原草稿,已有入库草稿未关联本票物流，请先核对原草稿
+本票已有草稿,本票已有草稿
+请先保存原单，再办理后续操作,请先保存原单，再办理后续操作
+当前账号没有收料仓权限，请联系仓库管理员,当前账号没有收料仓权限，请联系仓库管理员
+本票物流已有入库，请先打开关联入库单核对,本票物流已有入库，请先打开关联入库单核对
+物流批次,物流批次
+运单号 / 批次号 / 审批号,运单号 / 批次号 / 审批号
+编号对应多个物流批次，请按具体批次号查询或手动选单,编号对应多个物流批次，请按具体批次号查询或手动选单
+Import Bank Statement,导入银行流水
+Batch Match Approvals,批量匹配钉钉审批
+Approval Match Preview,钉钉审批匹配预览
+Bank Statement (.xlsx),银行流水（.xlsx）
+"Include the transaction date, bank reference and income or expense amount.",请包含交易日期、银行流水号及收入或支出金额。
+Reading bank statement…,正在读取银行流水…
+Preparing approval matches…,正在按规则匹配审批…
+Could not preview the bank statement.,无法预览银行流水。
+Could not prepare approval matches. Close the preview and try again.,无法生成审批匹配预览。请关闭后重试。
+Rules Uncertain,规则未确定
+Matched by Rules,规则已匹配
+Already Linked,已关联
+Bank Transactions,银行入账
+Possible duplicate or conflicting bank reference,可能重复，或银行流水号与已录信息冲突
+Insufficient matching evidence,匹配依据不足
+Bank receipt,银行收入
+Approval data is unavailable,无法读取审批资料
+AI preselected,AI 高置信 · 已预选
+Manually selected,已手动改选
+Left blank,留空
+Payment also suggested for another transaction,同一付款也匹配到其他流水
+Match Results,匹配结果
+AI is reviewing uncertain matches…,AI 正在分析未确定的流水…
+AI suggestions are unavailable. You can still choose approvals.,AI 建议暂不可用，可以手动选择。
+AI could not review every transaction. You can choose the remaining approvals.,部分流水未完成 AI 分析，可以手动选择。
+New bank rows: {0},新增流水 {0} 笔
+Approvals to link: {0},关联审批 {0} 笔
+Approvals left blank: {0},审批留空 {0} 笔
+Bank rows skipped: {0},跳过流水 {0} 笔
+Confirm Bank Import,确认导入并保存关联
+Confirm Batch Match,确认本批关联
+No bank transactions in the selected period.,所选期间没有银行流水。
+Select approval {0},选用审批 {0}
+Shared evidence: {0},共同线索 {0}
+Clear Selection,清除选择
+New bank row,新增流水
+Already in journal,已在日记账
+Bank rows imported: {0}. Approvals linked: {1}.,已导入 {0} 笔流水，已关联 {1} 笔审批。
+"Select a company, currency and bank account.",请选择公司、币种和银行科目。
+Choose an Excel .xlsx file of up to 8 MB.,请选择 8 MB 以内的 Excel .xlsx 文件。
+The bank workbook is too large. Split it into smaller files.,银行流水文件过大，请分成较小的文件。
+The Excel workbook could not be read.,无法读取 Excel 工作簿。
+"Sheet {0}, row {1}: {2}",工作表「{0}」第 {1} 行，{2}
+"Repeated bank reference in sheet {0}, row {1}.",工作表「{0}」第 {1} 行的银行流水号重复。
+Import up to {0} bank transactions at a time.,每批最多导入 {0} 笔银行流水。
+"No bank transactions found. Include Date, Bank Reference and either Income and Expense or Direction and Amount.",未找到银行流水。请包含日期、银行流水号，以及收入和支出列或方向和金额列。
+"Sheet {0}, row {1} contains duplicate bank columns.",工作表「{0}」第 {1} 行有重复列。
+Bank columns must contain values rather than formulas or Excel errors.,银行流水列需要实际值，请把公式粘贴为值并修正 Excel 单元格错误。
+Transaction currency differs from the selected bank account.,流水币种与所选银行科目不一致。
+Enter one positive amount in Income or Expense.,收入或支出只能有一个正数金额。
+Enter a valid transaction direction and amount.,请填写有效的交易方向和金额。
+Counterparty or bank summary is too long.,对方户名或银行摘要超过长度限制。
+Enter a valid transaction date.,请填写有效的交易日期。
+Provide a valid bank reference. Store long references as text in Excel.,请填写有效的银行流水号，较长的流水号请在 Excel 中保存为文本。
+Enter a valid bank amount with at most two decimal places.,请填写最多两位小数的有效金额。
+Select a shorter journal period to preview up to {0} transactions.,请选择更短的日记账期间，每次最多预览 {0} 笔流水。
+The bank journal matching fields are unavailable.,日记账匹配字段暂不可用。
+Select an enabled bank account in the journal currency.,请选择日记账币种下已启用的银行科目。
+Invalid journal approval selection.,审批选择无效，请重新打开预览。
+A payment is selected for more than one transaction. Change the selection and retry.,同一笔付款选给了多笔流水，请改选后再确认。
+Bank transactions changed since preview. Open a new preview and try again.,流水在预览后已有变动，请重新打开预览再确认。
+This preview has expired. Open a new preview and try again.,本次预览已过期，请重新打开预览。
+This workbook has already been imported for a different bank account in this company.,这份流水已导入本公司的另一个银行科目。
+Another journal or approval update ran at the same time. Try again.,日记账或审批正在更新，请重试。
+正在加载页面…,正在加载页面…
+加载时间较长，请稍候…,加载时间较长，请稍候…
+页面加载失败，可以重试。,页面加载失败，可以重试。
+网络已断开，恢复连接后重试。,网络已断开，恢复连接后重试。
+没有权限打开此页面。,没有权限打开此页面。
+业务状态,业务状态
+发货设置,发货设置
+收起产品明细,收起产品明细

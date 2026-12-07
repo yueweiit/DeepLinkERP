@@ -8,24 +8,25 @@
 	const API = "deeplinkerp_branding.services.compact_sales_service.";
 	const financialGroups = { pending: ["Pending Deposit Confirmation", "Deposit Confirmation Processing"], approved: ["Pending Production", "Pending Final Payment", "Deliverable", "Partially Delivered", "Completed"], rejected: ["Rejected"] };
 	const financialLabels = { pending: "待财务审核", approved: "已放行生产", rejected: "已驳回" };
-	const financialLabel = value => financialLabels[Object.keys(financialGroups).find(group => financialGroups[group].includes(value))] || "—";
+	const financialGroup = value => Object.keys(financialGroups).find(group => financialGroups[group].includes(value));
+	const financialLabel = value => financialLabels[financialGroup(value)] || "—";
 	const statusLabels = { "Pending Confirmation": "待确认", "Pending Deposit Confirmation": "待财务放行", "Deposit Confirmation Processing": "CRM/MES 同步中", "Pending Production": "生产已放行", "Pending Final Payment": "待尾款确认", "Deliverable": "可发货", "Partially Delivered": "部分发货", "Completed": "已完成", "Rejected": "已驳回", "Cancelled": "已取消", "Closed": "已关闭" };
 	const orderStatusLabels = { Draft: "草稿", "To Deliver and Bill": "待交付及开票", "To Bill": "待开票", "To Deliver": "待交付", Completed: "已完成", Cancelled: "已取消", Closed: "已关闭", "On Hold": "已暂停" };
 	const COLUMNS = [
 		["name", "CRM / ERP 订单号", 190], ["customer_name", "客户", 165], ["custom_process_status", "财务审核状态", 145], ["dlp_product", "产品", 170], ["dlp_quantity", "数量", 105], ["grand_total", "ERP 订单金额", 145], ["delivery_date", "预计交付日期", 110], ["transaction_date", "订单日期", 105],
 		["title", "ERP 标题", 170], ["contact_display", "联系人", 160], ["contact_email", "联系人邮箱", 200], ["contact_mobile", "联系电话", 140], ["customer", "ERP 客户编码", 150], ["dlp_sales_person", "业务负责人", 155], ["custom_odt", "ODT", 130], ["custom_remark", "销售备注", 230], ["company", "公司", 180], ["currency", "币种", 70], ["status", "交付状态", 145], ["advance_paid", "ERP 预付款汇总", 150], ["owner", "ERP 创建人", 190], ["creation", "创建时间", 165], ["modified_by", "ERP 更新人", 190], ["modified", "更新时间", 165], ["per_delivered", "已交付", 85], ["per_billed", "已开票", 85], ["project", "项目", 130],
-		["dlp_receipts", "关联收款记录", 290], ["dlp_sync", "财务确认 / 同步", 200], ["dlp_last_confirmation", "最近确认人 / 时间", 235], ["dlp_actions", "操作", 110],
+		["dlp_business_state", "业务状态", 125], ["dlp_receipts", "关联收款记录", 290], ["dlp_sync", "财务确认 / 同步", 200], ["dlp_last_confirmation", "最近确认人 / 时间", 235], ["dlp_actions", "操作", 110],
 	].map(([fieldname, label, width]) => ({ fieldname, label, width }));
 	const presets = {
-		main: ["name", "customer_name", "advance_paid", "custom_process_status", "dlp_product", "dlp_quantity", "grand_total", "delivery_date", "dlp_actions"],
+		main: ["name", "customer_name", "dlp_product", "delivery_date", "grand_total", "dlp_business_state", "dlp_actions"],
 		middle: ["name", "title", "contact_display", "dlp_sales_person", "customer", "transaction_date", "delivery_date", "custom_remark", "dlp_actions"],
 		tail: ["name", "custom_odt", "status", "per_delivered", "owner", "creation", "modified_by", "modified", "dlp_actions"],
 		finance: ["name", "customer_name", "advance_paid", "custom_process_status", "grand_total", "dlp_receipts", "dlp_last_confirmation", "dlp_actions"],
 	};
-	const itemColumns = [["idx", "序号"], ["item_code", "品目编码"], ["item_name", "品项名"], ["custom_specifications", "颜色"], ["qty", "数量"], ["rate", "单价"], ["amount", "金额"], ["custom_item_tax_amount", "IVA 增值税"], ["delivery_date", "交付日期"], ["custom_product", "产品系列"], ["warehouse", "仓库"]];
-	const primaryItemFields = new Set(["idx", "item_code", "item_name", "custom_specifications", "qty", "rate", "amount"]);
+	const itemColumns = [["idx", "序号"], ["item_code", "品目编码"], ["item_name", "品项名"], ["custom_specifications", "颜色"], ["qty", "数量"], ["uom", "单位"], ["rate", "单价"], ["amount", "金额"], ["custom_item_tax_amount", "IVA 增值税"], ["delivery_date", "交付日期"], ["custom_product", "产品系列"], ["warehouse", "仓库"]];
+	const primaryItemFields = new Set(["idx", "item_code", "item_name", "custom_specifications", "qty", "uom", "rate", "amount"]);
 	const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
-	const t = (value, args) => (root.__ || ((x, values = []) => x.replace(/\{(\d+)\}/g, (_, i) => values[i] ?? "")))(value, args);
+	const t = (value, args = []) => String((root.__ || (text => text))(value)).replace(/\{(\d+)\}/g, (_, i) => args[i] ?? "");
 	const state = value => t(statusLabels[value] || value || "—");
 	const money = (value, currency) => value === undefined || value === null ? "—" : `${Number(value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${esc(currency || "")}`;
 	const prepayment = header => header.party_account_currency && header.advance_paid !== "" && Number.isFinite(Number(header.advance_paid)) ? money(header.advance_paid, header.party_account_currency) : "—";
@@ -34,22 +35,64 @@
 		const permitted = new Set(detail.item_fields || []), currency = detail.header.currency;
 		const columns = itemColumns.filter(([field]) => permitted.has(field));
 		if (!columns.length) return `<p>${esc(t("无权查看产品明细"))}</p>`;
-		return engine.detailTable({columns,items:detail.items,escape:esc,translate:t,wrapperClass:"dlp-sales-items-scroll",tableClass:`dlp-sales-items ${full ? "" : "dlp-sales-items-overview"}`,textFields:["item_name","custom_specifications","warehouse"],textClass:"dlp-sales-item-text",columnClass:field=>[primaryItemFields.has(field)?"":"dlp-sales-extra-item",["idx","qty","rate","custom_item_tax_amount","amount"].includes(field)?"dlp-sales-item-number":""].filter(Boolean).join(" "),format:(field,item)=>["rate","custom_item_tax_amount","amount"].includes(field)?money(item[field],currency):field==="qty"?esc(item[field] ?? "—")+(permitted.has("uom")?` ${esc(item.uom)}`:""):undefined});
+		return engine.detailTable({columns,items:detail.items,escape:esc,translate:t,wrapperClass:"dlp-sales-items-scroll",tableClass:`dlp-sales-items ${full ? "" : "dlp-sales-items-overview"}`,textFields:["item_name","custom_specifications","warehouse"],textClass:"dlp-sales-item-text",columnClass:field=>[primaryItemFields.has(field)?"":"dlp-sales-extra-item",["idx","qty","rate","custom_item_tax_amount","amount"].includes(field)?"dlp-sales-item-number":""].filter(Boolean).join(" "),format:(field,item)=>["rate","custom_item_tax_amount","amount"].includes(field)?money(item[field],currency):field==="qty"?esc(item[field] ?? "—"):undefined});
 	}
 	function detailsHTML(detail) {
 		const header = detail.header;
 		const fields = [["custom_crm_order_no", "CRM 订单号"], ["name", "ERP 订单号"], ["customer_name", "客户"], ["customer", "ERP 客户编码"], ["title", "ERP 标题"], ["contact_display", "联系人"], ["contact_email", "联系人邮箱"], ["contact_mobile", "联系电话"], ["transaction_date", "订单日期"], ["delivery_date", "预计交付日期"], ["company", "公司"], ["custom_process_status", "ERP 业务状态"], ["grand_total", "ERP 订单金额"], ["advance_paid", "ERP 预付款汇总"], ["custom_odt", "ODT"], ["custom_remark", "销售备注"], ["owner", "ERP 创建人"], ["creation", "创建时间"], ["modified_by", "ERP 更新人"], ["modified", "更新时间"]].filter(([field]) => Object.hasOwn(header, field));
-		return `<div class="dlp-sales-detail-layout"><section><h4>${esc(t("订单基本信息"))}</h4><dl>${fields.map(([field, label]) => `<dt>${esc(t(label))}</dt><dd>${field === "custom_process_status" ? esc(state(header[field])) : field === "advance_paid" ? prepayment(header) : field === "grand_total" ? money(header[field], header.currency) : esc(header[field] || "—")}</dd>`).join("")}</dl>${Object.hasOwn(header, "advance_paid") ? `<p class="text-muted">${esc(t("预付款为 ERP 订单汇总；草稿收款不代表已到账，未录入的收款请向财务核对。"))}</p>` : ""}<p class="text-muted">${esc(t("显示 ERP 已同步字段；负责人来自销售团队，创建人是 ERP 账户。"))}</p><a class="btn btn-default btn-sm" href="/desk/sales-order/${encodeURIComponent(header.name)}">${esc(t(detail.can_edit ? "打开原生订单编辑" : "打开原生订单"))}</a></section><section><div class="dlp-sales-detail-heading"><h4>${esc(t("订单产品明细"))}</h4><button class="btn btn-default btn-sm dlp-sales-all-items" aria-expanded="false">${esc(t("显示全部明细字段"))}</button></div>${itemTable(detail, false)}<h4>${esc(t("订单附件"))}</h4>${(detail.attachments || []).filter(file => /^\/(private\/)?files\//.test(file.file_url)).map(file => `<p><a target="_blank" rel="noopener" href="${esc(file.file_url)}">${esc(file.file_name)}</a></p>`).join("") || `<p class="text-muted">${esc(t("没有可见附件"))}</p>`}<p class="text-muted">${esc(t("预计交付日期沿用 ERP 交期；CRM 未同步的源字段不作推断。"))}</p></section></div>`;
+		const addIcon = root.frappe?.utils?.icon?.("add", "sm") || "";
+		const paymentButton = detail.can_create_payment_entry ? `<button type="button" class="btn btn-primary btn-sm dlp-sales-payment-new">${addIcon}${esc(t("新增收款"))}</button>` : "";
+		return `<div class="dlp-sales-detail-layout"><section><h4>${esc(t("订单基本信息"))}</h4><dl>${fields.map(([field, label]) => `<dt>${esc(t(label))}</dt><dd data-sales-field="${esc(field)}">${field === "custom_process_status" ? esc(state(header[field])) : field === "advance_paid" ? prepayment(header) : field === "grand_total" ? money(header[field], header.currency) : esc(header[field] || "—")}</dd>`).join("")}</dl>${Object.hasOwn(header, "advance_paid") ? `<p class="text-muted">${esc(t("预付款为 ERP 订单汇总；草稿收款不代表已到账，未录入的收款请向财务核对。"))}</p>` : ""}<p class="text-muted">${esc(t("显示 ERP 已同步字段；负责人来自销售团队，创建人是 ERP 账户。"))}</p><a class="btn btn-default btn-sm" href="/desk/sales-order/${encodeURIComponent(header.name)}">${esc(t(detail.can_edit ? "打开原生订单编辑" : "打开原生订单"))}</a></section><section><div class="dlp-sales-detail-heading"><h4>${esc(t("订单产品明细"))}</h4><button class="btn btn-default btn-sm dlp-sales-all-items" aria-expanded="false">${esc(t("显示全部明细字段"))}</button></div>${itemTable(detail, false)}<div class="dlp-sales-receipts"><div class="dlp-sales-detail-heading"><h4>${esc(t("收款与预付"))}</h4>${paymentButton}</div><div class="dlp-sales-receipts-body" role="status">${esc(t("正在读取关联收款记录…"))}</div><p class="dlp-sales-receipt-notice text-success" role="status"></p><div class="dlp-sales-receipt-editor" hidden></div>${header.grand_total === 0 ? `<p class="text-warning">${esc(t("订单金额为 0，请先核实销售价格后再分配预付款。"))}</p>` : ""}</div><h4>${esc(t("订单附件"))}</h4>${(detail.attachments || []).filter(file => /^\/(private\/)?files\//.test(file.file_url)).map(file => `<p><a target="_blank" rel="noopener" href="${esc(file.file_url)}">${esc(file.file_name)}</a></p>`).join("") || `<p class="text-muted">${esc(t("没有可见附件"))}</p>`}<p class="text-muted">${esc(t("预计交付日期沿用 ERP 交期；CRM 未同步的源字段不作推断。"))}</p></section></div>`;
+	}
+	function receiptsHTML(review, actions = {}) {
+		if (!Array.isArray(review?.receipts)) return esc(t("收款记录不可用，请打开原生订单核对。"));
+		const records = review.receipts.map(payment => `<div class="dlp-sales-receipt"><a href="/desk/payment-entry/${esc(encodeURIComponent(payment.name))}">${esc(payment.name)}</a><span>${esc(t(payment.docstatus === 1 ? "已提交" : payment.docstatus === 2 ? "已取消" : "草稿"))} · ${esc(payment.posting_date || "")}</span><strong>${money(payment.allocated_amount, payment.currency)}</strong>${payment.docstatus === 0 && actions[payment.name]?.can_submit ? `<button type="button" class="btn btn-primary btn-xs dlp-sales-receipt-submit" data-name="${esc(payment.name)}">${esc(t("提交收款"))}</button>` : ""}${payment.docstatus === 0 ? `<button type="button" class="btn btn-default btn-xs dlp-sales-receipt-edit" data-name="${esc(payment.name)}">${esc(t("继续编辑草稿"))}</button>` : ""}</div>`).join("");
+		const warning = review.association_error ? "收款与订单关联异常，请财务核对。" : review.receipts_complete === false ? "部分收款记录不可见，请财务核对。" : "";
+		return (records || `<p class="text-muted">${esc(t("暂无关联收款记录"))}</p>`) + (warning ? `<p class="text-warning">${esc(t(warning))}</p>` : "");
+	}
+	const receiptReads = new WeakMap();
+	async function loadDetailReceipts(dialog, name) {
+		const generation = (receiptReads.get(dialog) || 0) + 1;
+		receiptReads.set(dialog, generation);
+		const body = dialog.$wrapper.find(".dlp-sales-receipts-body");
+		try {
+			const [response, actions] = await Promise.all([
+				root.frappe.call({ method: "crm_integration.crm_integration.finance_release.get_finance_release_review", args: { sales_orders: [name] } }),
+				root.frappe.call({ method: "deeplinkerp_branding.services.sales_receipt_service.get_receipt_actions", args: { sales_order: name }, silent: true }).then(result => result.message).catch(() => ({})),
+			]);
+			if (receiptReads.get(dialog) === generation) body.html(receiptsHTML(response.message?.orders?.[0], actions || {}));
+		} catch (_) {
+			if (receiptReads.get(dialog) === generation) body.text(t("收款记录读取失败，请打开原生订单核对。"));
+		}
+	}
+	async function openSalesOrderPaymentEntry(dialog, name, button) {
+		button.prop("disabled", true);
+		try {
+			const response = await root.frappe.call({ method: API + "make_sales_order_payment_entry", args: { sales_order: name } });
+			const [payment] = root.frappe.model.sync(response.message);
+			if (!payment) throw new Error(t("Missing mapped payment entry"));
+			dialog.hide();
+			root.frappe.set_route("Form", payment.doctype, payment.name);
+		} catch (_) {
+			dialog.$wrapper.find(".dlp-sales-receipts-body").text(t("无法新建收款，请检查订单状态和收款权限。"));
+			button.prop("disabled", false);
+		}
 	}
 	function renderValue(field, doc, formatters) {
 		const tr = formatters.translate || t;
 		if (field === "advance_paid") return prepayment(doc);
-		if (field === "name") return `${esc(doc.custom_crm_order_no || doc.name)}${doc.custom_crm_order_no ? `<small class="dlp-sales-erp-number">ERP: ${esc(doc.name)}</small>` : ""}`;
-		if (field === "custom_process_status") return `<span class="dlp-sales-state">${esc(tr(financialLabel(doc[field])))}</span>`;
+		if (field === "name") return esc(doc.custom_crm_order_no || doc.name);
+		if (field === "dlp_business_state") {
+			if (doc.status === "Cancelled" && doc.custom_process_status === "Rejected") return esc(tr("已驳回"));
+			const native = orderStatusLabels[doc.status] || doc.status;
+			const terminal = ["Draft", "Cancelled", "Closed", "On Hold", "Completed"].includes(doc.status);
+			return esc(tr((terminal ? native : statusLabels[doc.custom_process_status] || native) || "—"));
+		}
+		if (field === "custom_process_status") return `<span class="dlp-sales-state dlp-sales-financial-${financialGroup(doc[field]) || "unknown"}">${esc(tr(financialLabel(doc[field])))}</span>`;
 		if (field === "status") return `<span class="dlp-sales-state">${esc(tr(orderStatusLabels[doc[field]] || doc[field] || "—"))}</span>`;
 		if (field === "dlp_product") return esc(doc.dlp_product || "—") + (doc.dlp_item_count > 1 ? `<small> · ${doc.dlp_item_count} ${esc(tr("项"))}</small>` : "");
 		if (field === "dlp_quantity") return doc.dlp_quantity == null ? "—" : esc(doc.dlp_quantity);
-		if (field === "dlp_actions") return `<button type="button" class="btn btn-default btn-xs dlp-sales-detail" data-name="${esc(doc.name)}">${esc(tr("查看明细"))}</button>`;
+		if (field === "dlp_actions") return `<button type="button" class="btn btn-default btn-xs dlp-sales-detail" data-name="${esc(doc.name)}">${esc(tr("收款与预付"))}</button>`;
 		if (field === "dlp_receipts") {
 			const finance = doc.dlp_finance;
 			if (!finance) return esc(tr("正在核验收款记录…"));
@@ -64,7 +107,8 @@
 	}
 	function syncWarning(doc) {
 		if ((doc.dlp_finance?.process_status || doc.custom_process_status) === "Deposit Confirmation Processing") return "CRM/MES 同步中";
-		return doc.dlp_finance?.last_confirmation?.status === "Failed" ? "CRM/MES 同步失败" : "";
+		if (doc.dlp_finance?.sync_error?.message) return doc.dlp_finance.sync_error.message;
+		return doc.dlp_finance?.sync_status === "Failed" || doc.dlp_finance?.last_confirmation?.status === "Failed" ? "CRM/MES 同步失败" : "";
 	}
 	function transformQuery(args, controller) {
 		if (controller.salesView === "finance" && ["approved", "rejected"].includes(controller.quick.financial_status) && controller.allowed.has("custom_process_status")) switchView(controller, "all");
@@ -80,12 +124,18 @@
 		return args;
 	}
 	function switchView(controller, view) {
+		const wasFinance = controller.salesView === "finance";
 		controller.salesView = view;
+		if (wasFinance !== (view === "finance")) {
+			controller.useColumnScope?.(view === "finance" ? "finance" : null, view === "finance" ? presets.finance : presets.main);
+			controller.list.$frappe_list?.toggleClass("dlp-sales-finance", view === "finance");
+			syncPreset(controller);
+		}
 		controller.$salesViewbar?.find("[data-sales-view]").attr("aria-pressed", "false");
 		controller.$salesViewbar?.find(`[data-sales-view="${view}"]`).attr("aria-pressed", "true");
 		controller.list.clear_checked_items?.(); controller.salesExpanded?.clear(); invalidateReleaseSelection(controller);
 		controller.setPage?.(0);
-		controller.$salesNotice?.text(t(view === "finance" ? "收款记录未录入不代表未收款；定金由财务按线下约定判断。" : "展开产品行或查看明细；左右滚动查看全部字段。"));
+		controller.$salesNotice?.text(view === "finance" ? t("收款记录未录入不代表未收款；定金由财务按线下约定判断。") : "");
 	}
 	function invalidateExpandedDetails(controller) {
 		engine.invalidateExpandedDetails(controller.salesExpanded,controller.list.data);
@@ -112,6 +162,7 @@
 		}
 	}
 	function migratePreferences(value, allowed) {
+		if (value?.version === 4 && Array.isArray(value.columns) && value.columns.join("|") === presets.finance.filter(field => allowed.has(field)).join("|")) return { ...value, columns: presets.main };
 		if (!Array.isArray(value?.columns) || value.version >= 4) return value;
 		const columns = value.version === 3 ? [...value.columns] : value.columns.filter(field => field !== "status");
 		if (value.version !== 3 && allowed.has("custom_process_status") && !columns.includes("custom_process_status")) columns.splice(Math.max(columns.indexOf("customer_name") + 1, 1), 0, "custom_process_status");
@@ -121,7 +172,15 @@
 		}
 		return { ...value, columns };
 	}
+	function syncPreset(controller) {
+		if (!controller.$salesPreset?.val) return;
+		const selected = controller.preferences.columns.join("|");
+		const allowed = controller.displayAllowed || controller.allowed;
+		const match = Object.entries(presets).find(([, fields]) => fields.filter(f => allowed.has(f)).join("|") === selected);
+		controller.$salesPreset.val(match?.[0] || "custom");
+	}
 	function onColumnsChange(controller) {
+		syncPreset(controller);
 		if (!salesListActive(controller) || !controller.preferences.columns.some(field => ["dlp_receipts", "dlp_sync", "dlp_last_confirmation"].includes(field)) || !controller.list.data.some(row => !row.dlp_finance)) return;
 		const key = JSON.stringify([controller.requestId, controller.list.data.map(row => [row.name, row.modified])]);
 		if (controller.salesColumnRead?.key === key) return controller.salesColumnRead.promise;
@@ -141,8 +200,10 @@
 		controller.salesReleaseKey = null;
 		controller.salesReleaseVersion = (controller.salesReleaseVersion || 0) + 1;
 		controller.salesReleaseNames = [];
+		controller.salesRejectName = null;
 		controller.$salesViewbar?.find(".dlp-sales-selected").text(label);
 		controller.$salesViewbar?.find(".dlp-sales-release").text(t("允许生产（{0}单）", [0])).prop("disabled", true);
+		controller.$salesViewbar?.find(".dlp-sales-reject").prop("disabled", true);
 	}
 	function releaseSelectionCurrent(controller, version, key = controller.salesReleaseKey) {
 		return salesListActive(controller) && controller.salesReleaseVersion === version && key === controller.salesReleaseKey && key === releaseSelectionKey(controller);
@@ -158,11 +219,14 @@
 		controller.salesReleaseKey = key;
 		const version = controller.salesReleaseVersion = (controller.salesReleaseVersion || 0) + 1;
 		controller.salesReleaseNames = [];
+		controller.salesRejectName = null;
 		const bar = controller.$salesViewbar;
-		const paint = (label, eligible = []) => {
+		const paint = (label, eligible = [], rejectName = null) => {
 			controller.salesReleaseNames = eligible;
+			controller.salesRejectName = rejectName;
 			bar.find(".dlp-sales-selected").text(label);
-			bar.find(".dlp-sales-release").text(t("允许生产（{0}单）", [eligible.length])).prop("disabled", !eligible.length);
+			bar.find(".dlp-sales-release").text(t("允许生产（{0}单）", [eligible.length])).prop("disabled", !eligible.length || Boolean(controller.salesRejectBusy));
+			bar.find(".dlp-sales-reject").prop("disabled", !rejectName || Boolean(controller.salesRejectBusy));
 		};
 		paint(!names.length ? t("未选择订单") : names.length > 100 ? t("已选择：{0}；每次最多核验 100 单", [names.length]) : t("已选择：{0}；正在核验…", [names.length]));
 		if (!names.length || names.length > 100) return Promise.resolve();
@@ -171,23 +235,52 @@
 			try {
 				const response = await controller.root.frappe.call({ method: "crm_integration.crm_integration.finance_release.get_finance_release_review", args: { sales_orders: names } });
 				if (!current()) return;
-				const permitted = new Set((response.message?.orders || []).filter(row => row.can_release === true).map(row => row.name));
+				const rows = response.message?.orders || [];
+				const permitted = new Set(rows.filter(row => row.can_release === true).map(row => row.name));
 				const eligible = names.filter(name => permitted.has(name));
-				paint(t("已选择：{0} · 可放行：{1} · 不可放行：{2}", [names.length, eligible.length, names.length - eligible.length]), eligible);
+				const single = names.length === 1 ? rows.find(row => row.name === names[0]) : null;
+				const rejectName = single?.can_reject === true ? names[0] : null;
+				const summary = t("已选择：{0} · 可放行：{1} · 不可放行：{2}", [names.length, eligible.length, names.length - eligible.length]);
+				const rejectionReason = single && !rejectName && (single.reject_reason || single.reason);
+				paint(rejectionReason ? `${summary} · ${t("不可驳回：{0}", [rejectionReason])}` : summary, eligible, rejectName);
 			} catch (_) {
-				if (current()) paint(t("放行资格核验失败，请重新选择或刷新后重试。"));
+				if (current()) paint(t("财务操作资格核验失败，请重新选择或刷新后重试。"));
 			}
 		})();
 		controller.salesReleasePromise = promise;
 		return promise;
 	}
+	async function rejectSelectedOrder(controller) {
+		if (controller.salesRejectBusy) return;
+		const pending = updateReleaseSelection(controller, true), version = controller.salesReleaseVersion;
+		await pending;
+		if (!releaseSelectionCurrent(controller, version)) return;
+		const name = controller.salesRejectName;
+		if (!name) return;
+		root.frappe.confirm(`${esc(t("确认驳回此销售订单？"))} ${esc(name)}`, async () => {
+			if (!releaseSelectionCurrent(controller, version) || controller.salesRejectName !== name || controller.salesRejectBusy) return;
+			controller.salesRejectBusy = true;
+			controller.$salesViewbar.find(".dlp-sales-reject").prop("disabled", true);
+			try {
+				const response = await root.frappe.call({ method: "crm_integration.crm_integration.sales_order.reject_sales_order", args: { sales_order_name: name }, freeze: true, freeze_message: t("正在驳回销售订单...") });
+				if (response.message?.status !== "success") throw new Error("Reject was not confirmed");
+				controller.list.clear_checked_items?.();
+			} catch (_) {
+				root.frappe.msgprint(t("驳回未完成，请核对 ERP 订单和 CRM 状态后重试。"));
+			} finally {
+				controller.salesRejectBusy = false;
+				invalidateReleaseSelection(controller);
+				controller.refresh();
+			}
+		});
+	}
 	function mountControls(controller) {
-		controller.salesView = "finance"; controller.salesExpanded = new Map();
+		controller.salesView = "all"; controller.salesExpanded = new Map();
 		if (!root.$ || !controller.$toolbar) return;
 		dismissAutomaticOnboarding(controller);
-		const bar = root.$(`<div class="dlp-sales-viewbar"><div class="dlp-sales-tabs">${[["all", "全部订单"], ["mine", "我的订单"], ["finance", "待财务审核"]].map(([value, label]) => `<button class="btn btn-default btn-sm" type="button" data-sales-view="${value}" aria-pressed="${value === "finance"}">${esc(t(label))}</button>`).join("")}</div><div class="dlp-sales-release-action"><span class="dlp-sales-selected" role="status">${esc(t("未选择订单"))}</span><button type="button" class="btn btn-primary dlp-sales-release" disabled>${esc(t("允许生产（{0}单）", [0]))}</button></div></div>`).prependTo(controller.$toolbar);
+		const bar = root.$(`<div class="dlp-sales-viewbar"><div class="dlp-sales-tabs">${[["all", "全部订单"], ["mine", "我的订单"], ["finance", "待财务审核"]].map(([value, label]) => `<button class="btn btn-default btn-sm" type="button" data-sales-view="${value}" aria-pressed="${value === controller.salesView}">${esc(t(label))}</button>`).join("")}</div><div class="dlp-sales-release-action"><span class="dlp-sales-selected" role="status">${esc(t("未选择订单"))}</span><button type="button" class="btn btn-primary dlp-sales-release" disabled>${esc(t("允许生产（{0}单）", [0]))}</button><button type="button" class="btn btn-default dlp-sales-reject" disabled>${esc(t("驳回"))}</button></div></div>`).prependTo(controller.$toolbar);
 		controller.$salesViewbar = bar;
-		controller.$salesNotice = root.$(`<p class="dlp-sales-notice text-muted">${esc(t("收款记录未录入不代表未收款；定金由财务按线下约定判断。"))}</p>`).insertAfter(controller.$toolbar);
+		controller.$salesNotice = root.$('<p class="dlp-sales-notice text-muted" role="status"></p>').insertAfter(controller.$toolbar);
 		const updateSelection = () => updateReleaseSelection(controller);
 		controller.updateSalesSelection = updateSelection;
 		bar.find(".dlp-sales-release").on("click", async () => {
@@ -196,24 +289,50 @@
 			if (!releaseSelectionCurrent(controller, version)) return;
 			const names = [...controller.salesReleaseNames];
 			if (!names.length) return;
-			if (!root.CRMFinanceRelease) await root.frappe.require("/assets/crm_integration/js/finance_release.js");
+			if (!root.CRMFinanceRelease) await root.frappe.require("/assets/crm_integration/js/finance_release.js?v=0.0.5");
 			if (!releaseSelectionCurrent(controller, version)) return;
 			root.CRMFinanceRelease.open(names, () => { controller.list.clear_checked_items?.(); updateSelection(); controller.refresh(); });
 		});
+		bar.find(".dlp-sales-reject").on("click", () => rejectSelectedOrder(controller));
 		bar.find("[data-sales-view]").on("click", async event => {
 			switchView(controller, event.currentTarget.dataset.salesView);
 			if (controller.salesView === "finance") { controller.resetting = true; controller.quick.financial_status = ""; await controller.controls.financial_status?.set_value(""); controller.resetting = false; }
 			controller.refresh();
-			controller.$salesNotice.text(t(controller.salesView === "finance" ? "收款记录未录入不代表未收款；定金由财务按线下约定判断。" : "展开产品行或查看明细；左右滚动查看全部字段。"));
+
 		});
-		const select = root.$(`<select class="form-control input-xs dlp-sales-preset" aria-label="${esc(t("字段分组"))}">${[["main", "主要字段"], ["middle", "订单资料"], ["tail", "来源与进度"], ["finance", "收款与预付"]].map(([value, label]) => `<option value="${value}">${esc(t(label))}</option>`).join("")}</select>`).appendTo(controller.$toolbar);
+		const select = root.$(`<select class="form-control input-xs dlp-sales-preset" aria-label="${esc(t("字段分组"))}">${[["main", "主要字段"], ["middle", "订单资料"], ["tail", "来源与进度"], ["finance", "收款与预付"]].map(([value, label]) => `<option value="${value}">${esc(t(label))}</option>`).join("")}<option value="custom" disabled>${esc(t("列设置"))}</option></select>`).appendTo(controller.$toolbar);
+		controller.$salesPreset = select;
+		syncPreset(controller);
 		select.on("change", event => controller.setColumns(presets[event.target.value]));
 		controller.list.$result?.on("click.dlpSalesDetails", ".dlp-sales-detail,.dlp-sales-expand", async event => {
 			event.preventDefault(); event.stopPropagation(); const button = root.$(event.currentTarget), name = button.attr("data-name");
 			if (button.hasClass("dlp-sales-expand") && controller.salesExpanded.has(name)) { controller.salesExpanded.delete(name); controller.list.render_list(); controller.list.set_rows_as_checked?.(); return; }
 			button.prop("disabled", true);
 			try { const detail = await call("get_sales_order_details", { sales_order: name }); if (button.hasClass("dlp-sales-expand")) { controller.salesExpanded.set(name, detail); controller.list.render_list(); controller.list.set_rows_as_checked?.(); } else {
-				const dialog = new root.frappe.ui.Dialog({ title: `${t("订单详情")} · ${name}`, size: "extra-large", fields: [{ fieldname: "details", fieldtype: "HTML", options: detailsHTML(detail) }] }); dialog.$wrapper.addClass("dlp-sales-detail-dialog"); dialog.show(); dialog.$wrapper.find(".dlp-sales-all-items").on("click", e => { const expanded = e.currentTarget.getAttribute("aria-expanded") !== "true"; e.currentTarget.setAttribute("aria-expanded", String(expanded)); e.currentTarget.textContent = t(expanded ? "收起额外字段" : "显示全部明细字段"); dialog.$wrapper.find(".dlp-sales-items").toggleClass("dlp-sales-items-overview", !expanded); });
+				const dialog = new root.frappe.ui.Dialog({ title: t("{0} · {1}", [t("订单详情"), name]), size: "extra-large", fields: [{ fieldname: "details", fieldtype: "HTML", options: detailsHTML(detail) }] }); dialog.$wrapper.addClass("dlp-sales-detail-dialog"); dialog.show(); dialog.$wrapper.find(".dlp-sales-all-items").on("click", e => { const expanded = e.currentTarget.getAttribute("aria-expanded") !== "true"; e.currentTarget.setAttribute("aria-expanded", String(expanded)); e.currentTarget.textContent = t(expanded ? "收起额外字段" : "显示全部明细字段"); dialog.$wrapper.find(".dlp-sales-items").toggleClass("dlp-sales-items-overview", !expanded); });
+				loadDetailReceipts(dialog, name);
+				let receiptEditor;
+				const openReceipt = async (payment, submit = false) => {
+					if (!root.DeepLinkERPSalesReceipts) await root.frappe.require("/assets/deeplinkerp_branding/js/sales_receipt_form.js?v=0.0.4");
+					receiptEditor ||= root.DeepLinkERPSalesReceipts.mount({ dialog, salesOrder: name,
+						onSaved: async doc => {
+							await loadDetailReceipts(dialog, name);
+							if (doc.docstatus === 1) {
+								const latest = await call("get_sales_order_details", { sales_order: name });
+								dialog.$wrapper.find('[data-sales-field="advance_paid"]').html(prepayment(latest.header));
+							}
+							await controller.refresh();
+						},
+						openAdvanced: async paymentName => {
+							if (paymentName) { dialog.hide(); root.frappe.set_route("Form", "Payment Entry", paymentName); }
+							else await openSalesOrderPaymentEntry(dialog, name, dialog.$wrapper.find(".dlp-sales-payment-new"));
+						},
+					});
+					if (await receiptEditor.open(payment) && submit) await receiptEditor.submit();
+				};
+				dialog.$wrapper.find(".dlp-sales-payment-new").on("click", () => openReceipt());
+				dialog.$wrapper.on("click.dlpSalesReceiptEdit", ".dlp-sales-receipt-edit", event => openReceipt(event.currentTarget.dataset.name));
+				dialog.$wrapper.on("click.dlpSalesReceiptSubmit", ".dlp-sales-receipt-submit", event => openReceipt(event.currentTarget.dataset.name, true));
 			} } finally { button.prop("disabled", false); }
 		});
 		mountScrollTop(controller, true);
@@ -300,18 +419,21 @@
 	function dismissAutomaticOnboarding(controller) {
 		return grid.dismissAutomaticOnboarding(controller, root);
 	}
-	const grid = engine.create({ doctype: "Sales Order", controllerKey: "dlpSalesOrderGrid", routeClass: "dlp-sales-order-grid-active", columns: COLUMNS, freezeUntil: "name", defaultColumns: presets.finance, preferenceVersion: 4, migratePreferences, keepColumnHeader: true, onSelectionChange: updateReleaseSelection, purchaseChrome: true, mainFilterFields: ["search", "customer", "financial_status", "from_date", "to_date", "company"],
-		computedFields: ["dlp_product", "dlp_quantity", "dlp_sales_person", "dlp_receipts", "dlp_sync", "dlp_last_confirmation", "dlp_actions"], extraFields: ["customer", "custom_crm_order_no", "party_account_currency"],
+	const grid = engine.create({ doctype: "Sales Order", controllerKey: "dlpSalesOrderGrid", routeClass: "dlp-sales-order-grid-active", columns: COLUMNS, freezeUntil: "name", hideSequence: true, selectionTrack: "var(--dlp-sales-selection, 0px)", selectionEnabled: controller => controller.salesView === "finance", defaultColumns: presets.main, preferenceVersion: 5, migratePreferences, keepColumnHeader: true, onSelectionChange: updateReleaseSelection, purchaseChrome: true, mainFilterFields: ["search"],
+		computedFields: ["dlp_product", "dlp_quantity", "dlp_sales_person", "dlp_receipts", "dlp_sync", "dlp_last_confirmation", "dlp_business_state", "dlp_actions"], extraFields: ["customer", "custom_crm_order_no", "party_account_currency"],
 		numbers: ["grand_total", "advance_paid", "per_delivered", "per_billed"], dates: ["transaction_date", "delivery_date"], moneySummary: true, quickFields: ["company", "customer"], searchFields: ["name", "custom_crm_order_no", "customer_name", "custom_odt"], optionLabels: { financial_status: financialLabels, custom_process_status: statusLabels, status: orderStatusLabels },
-		controls: [{ fieldname: "search", fieldtype: "Data", label: "订单号 / 客户 / ODT" }, { fieldname: "customer", fieldtype: "Link", options: "Customer", label: "客户" }, { fieldname: "financial_status", permission_field: "custom_process_status", fieldtype: "Select", label: "财务审核状态", emptyLabel: "全部审核状态", options: "\npending\napproved\nrejected" }, { fieldname: "from_date", permission_field: "transaction_date", fieldtype: "Date", label: "开始日期" }, { fieldname: "to_date", permission_field: "transaction_date", fieldtype: "Date", label: "结束日期" }, { fieldname: "product", permission_field: "items", fieldtype: "Link", options: "Item", label: "品目编码" }, { fieldname: "company", fieldtype: "Link", options: "Company", label: "公司" }],
+		controls: [{ fieldname: "search", fieldtype: "Data", label: t("订单号 / 客户 / ODT") }, { fieldname: "customer", fieldtype: "Link", options: "Customer", label: t("客户") }, { fieldname: "financial_status", permission_field: "custom_process_status", fieldtype: "Select", label: t("财务审核状态"), emptyLabel: t("全部审核状态"), options: "\npending\napproved\nrejected" }, { fieldname: "from_date", permission_field: "transaction_date", fieldtype: "Date", label: t("开始日期") }, { fieldname: "to_date", permission_field: "transaction_date", fieldtype: "Date", label: t("结束日期") }, { fieldname: "product", permission_field: "items", fieldtype: "Link", options: "Item", label: t("品目编码") }, { fieldname: "company", fieldtype: "Link", options: "Company", label: t("公司") }],
 		exportOptions: args => ({ columnTransforms: Object.fromEntries(args.fields.flatMap((field, index) => field === "custom_process_status" ? [[index + 2, { header: t("财务审核状态"), value: value => t(financialLabel(value)) }]] : [])) }),
 		searchConflictMessage: "现有 OR 筛选已保留；清除后可使用订单 / 客户搜索。",
 		transformQuery, onRows, onColumnsChange, mountControls, renderValue, onRequestStart: invalidateReleaseSelection,
 		onRouteChange: (controller, active) => { if (controller) controller.salesRouteActive = active; mountScrollTop(controller, active); mountHorizontalScroll(controller, active); if (!active && controller) { invalidateReleaseSelection(controller, t("未选择订单")); controller.stopInitialOnboarding?.(); } else controller?.updateSalesSelection?.(); },
-		renderLink: (controller, doc, value) => `<button type="button" class="dlp-sales-name dlp-sales-detail" data-name="${esc(doc.name)}">${value}</button>`,
-		renderSequence: (controller, doc, sequence) => `<button class="dlp-sales-expand" type="button" data-name="${esc(doc.name)}" aria-expanded="${controller.salesExpanded?.has(doc.name) || false}" aria-label="${esc(t("展开产品明细"))}">${controller.salesExpanded?.has(doc.name) ? "⌄" : "›"} ${sequence}</button>`,
+		renderLink: (controller, doc, value) => {
+			const open = controller.salesExpanded?.has(doc.name) || false;
+			return `<button class="dlp-sales-expand" type="button" data-name="${esc(doc.name)}" aria-expanded="${open}" aria-label="${esc(t(open ? "收起产品明细" : "展开产品明细"))}">${open ? "⌄" : "›"}</button><a class="dlp-sales-name" href="${esc(controller.list.get_form_link(doc))}" data-name="${esc(doc.name)}">${value}</a>`;
+		},
+
 		rowExtra: (controller, doc) => controller.salesExpanded?.has(doc.name) ? `<section class="dlp-sales-expanded"><strong>${esc(t("订单产品明细"))}</strong>${itemTable(controller.salesExpanded.get(doc.name))}</section>` : "",
 		afterRender: controller => { controller.updateSalesSelection?.(); mountScrollTop(controller, salesListActive(controller)); mountHorizontalScroll(controller, salesListActive(controller)); },
 	});
-	return { ...grid, COLUMNS, presets, itemTable, detailsHTML, transformQuery, financialLabel, statusLabels, orderStatusLabels, updateReleaseSelection, invalidateExpandedDetails, dismissAutomaticOnboarding };
+	return { ...grid, COLUMNS, presets, itemTable, detailsHTML, receiptsHTML, loadDetailReceipts, transformQuery, financialLabel, statusLabels, orderStatusLabels, updateReleaseSelection, rejectSelectedOrder, invalidateExpandedDetails, dismissAutomaticOnboarding };
 });

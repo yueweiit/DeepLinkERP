@@ -1,6 +1,26 @@
-.dlp-purchase-chain { padding: 12px; border: 1px solid var(--border-color,#e1e8f0); border-radius: 5px; font-size: 13px; margin: 0 0 12px; }
-.dlp-purchase-chain p { margin: 6px 0; }
-.dlp-purchase-chain details { margin-top: 10px; }
+.dlp-purchase-flow { padding: 6px 14px 14px; font-size: var(--text-sm); }
+.dlp-purchase-native-hidden { display: none; }
+.dlp-purchase-flow h4 { margin: 0 0 8px; font-size: var(--text-base); }
+.dlp-flow-heading,.dlp-flow-facts,.dlp-flow-actions,.dlp-shipment-controls { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
+.dlp-flow-actions[hidden] { display: none; }
+.dlp-flow-heading { margin: 14px 0; }
+.dlp-flow-facts { flex: 1; min-width: min(100%,300px); }
+.dlp-flow-facts > span:not(:first-child) { color: var(--text-muted); }
+.dlp-flow-progress:not(:empty) { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,140px),1fr)); gap: 1px; margin-bottom: 16px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--border-color); overflow: hidden; }
+.dlp-flow-progress > div { display: grid; gap: 3px; padding: 10px 13px; background: var(--subtle-fg); }
+.dlp-flow-progress span,.dlp-flow-links span { color: var(--text-muted); }
+.dlp-flow-progress strong { font-size: var(--text-lg); font-variant-numeric: tabular-nums; }
+.dlp-flow-table { overflow-x: auto; max-width: 100%; }
+.dlp-flow-table table { margin: 0; min-width: max-content; }
+.dlp-flow-table th { background: var(--subtle-fg); }
+.dlp-flow-table td,.dlp-flow-table th { padding: 8px 10px; white-space: nowrap; }
+.dlp-flow-table td.text-right { font-variant-numeric: tabular-nums; }
+.dlp-flow-links:not(:empty) { border-top: 1px solid var(--border-color); margin-top: 16px; padding-top: 12px; display: grid; gap: 5px; }
+.dlp-flow-links h4 { margin-bottom: 0; }
+.dlp-po-approval { color: var(--blue-600,var(--primary)); text-decoration: underline; text-underline-offset: 2px; }
+.dlp-shipment-controls { align-items: flex-end; margin-bottom: 12px; }
+.dlp-shipment-controls label { flex: 1 1 200px; margin: 0; }
+.dlp-shipment-controls input { margin-top: 4px; }
 .dlp-payment-overlay { position: fixed; inset: 0; z-index: 1050; background: rgba(15,23,42,.22); }
 .dlp-payment-drawer { position: absolute; right: 0; top: 0; bottom: 0; width: min(480px,100vw); background: var(--fg-color,#fff); display: flex; flex-direction: column; box-shadow: -5px 0 25px #0002; font-size: 13px; }
 .dlp-document-drawer { width: min(840px,100vw); }

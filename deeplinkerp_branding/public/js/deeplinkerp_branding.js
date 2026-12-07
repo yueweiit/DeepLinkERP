@@ -1,4 +1,5 @@
 (function () {
+ const translateText = (text, args = []) => String((globalThis.__ || (value => value))(text)).replace(/\{(\d+)\}/g, (_, i) => args[i] ?? "");
 	const ERPNextBrandName = "ERPNext";
 	const DeeplinkERPBrandName = "Deeplinkerp";
 	const ERPNextSettingsName = "ERPNext Settings";
@@ -12,8 +13,9 @@
 	const getBrandName = () => translate(DeeplinkERPBrandName);
 	const getSettingsName = () => translate(DeeplinkERPSettingsName);
 	const getFrameworkName = () => translate(DLPFrameworkName);
-	const FaviconURL = "/assets/deeplinkerp_branding/logo/tab_logo.svg?v=0.0.6";
-	const BrandLogoURL = "/assets/deeplinkerp_branding/logo/deeplinkerp_logo_radius.png?v=0.0.6";
+	const FaviconURL = "/assets/deeplinkerp_branding/logo/erp_logo_rounded_64.png?v=0.0.9";
+	const BrandLogoURL = "/assets/deeplinkerp_branding/logo/erp_logo_rounded_192.png?v=0.0.9";
+	const AppleTouchIconURL = "/assets/deeplinkerp_branding/logo/erp_logo_rounded_180.png?v=0.0.9";
 	const isNarrowNavigationViewport = () =>
 		typeof window.matchMedia === "function"
 			? window.matchMedia("(max-width: 767.98px)").matches
@@ -32,15 +34,20 @@
 
 		const favicon = document.createElement("link");
 		favicon.rel = "icon";
-		favicon.type = "image/svg+xml";
+		favicon.type = "image/png";
 		favicon.href = FaviconURL;
 		document.head.appendChild(favicon);
 
 		const shortcut = document.createElement("link");
 		shortcut.rel = "shortcut icon";
-		shortcut.type = "image/svg+xml";
+		shortcut.type = "image/png";
 		shortcut.href = FaviconURL;
 		document.head.appendChild(shortcut);
+
+		const appleTouchIcon = document.createElement("link");
+		appleTouchIcon.rel = "apple-touch-icon";
+		appleTouchIcon.href = AppleTouchIconURL;
+		document.head.appendChild(appleTouchIcon);
 	}
 
 	function replaceERPNextAppTitle() {
@@ -126,9 +133,9 @@
 		});
 	}
 
-	function replaceDisplayAttributes(replacements) {
+	function replaceDisplayAttributes(replacements, selector = "[title], [data-original-title], [aria-label], [alt]") {
 		const attributes = ["title", "data-original-title", "aria-label", "alt"];
-		document.querySelectorAll("[title], [data-original-title], [aria-label], [alt]").forEach((element) => {
+		document.querySelectorAll(selector).forEach((element) => {
 			attributes.forEach((attribute) => {
 				const value = element.getAttribute(attribute);
 				if (replacements[value] && replacements[value] !== value) {
@@ -149,6 +156,12 @@
 		addReplacement(replacements, DeeplinkERPSettingsName, settingsName);
 		addReplacement(replacements, FrappeFrameworkName, frameworkName);
 		addReplacement(replacements, DLPFrameworkName, frameworkName);
+		const inventoryLabels = {};
+		[
+			"物料库存明细", "半成品库存明细", "成品库存明细", "模具库存明细",
+		].forEach((label) => addReplacement(inventoryLabels, label, translate(label)));
+		replaceTextContent(".body-sidebar-container .sidebar-item-label", inventoryLabels);
+		replaceDisplayAttributes(inventoryLabels, ".body-sidebar-container [title], .body-sidebar-container [aria-label]");
 
 		if (window.frappe?.app?.sidebar?.header_subtitle === FrappeFrameworkName || window.frappe?.app?.sidebar?.header_subtitle === DLPFrameworkName) {
 			if (frappe.app.sidebar.header_subtitle !== frameworkName) frappe.app.sidebar.header_subtitle = frameworkName;
@@ -226,9 +239,23 @@
 			) {
 				this.header_subtitle = getBrandName();
 			}
+			if ((frappe.boot?.app_data || []).some((app) => app.app_title === this.header_subtitle)) {
+				this.header_subtitle = translate(this.header_subtitle);
+			}
 			return result;
 		};
 		frappe.ui.Sidebar.prototype.__deeplinkerpPatched = true;
+	}
+
+	function patchSidebarMenuIcons() {
+		const prototype = window.frappe?.ui?.SidebarHeader?.prototype;
+		if (!prototype?.add_app_item || prototype.__deeplinkerpMenuIconsPatched) return;
+		const original = prototype.add_app_item;
+		prototype.add_app_item = function (item, ...args) {
+			const prepared = DeepLinkERPNavigation.prepareSidebarMenuItem(item);
+			if (prepared) return original.call(this, prepared, ...args);
+		};
+		prototype.__deeplinkerpMenuIconsPatched = true;
 	}
 
 	function getDesktopIcons() {
@@ -632,7 +659,23 @@
 		window.DeepLinkERPInterfaceMode?.finishDLPreparation(document);
 	}
 
+	function ensureMexicoExpenseHomeIcon() {
+		if (!["desktop", "home"].includes(frappe.get_route?.()?.[0])) return false;
+		const desktop = frappe.pages?.desktop?.desktop_page;
+		if (!desktop || desktop.edit_mode || !window.DeepLinkERPNavigation) return false;
+		const layout = frappe.desktop_icons;
+		const projected = DeepLinkERPNavigation.includeChinaExpenseDesktopIcon(frappe.boot.desktop_icons,
+            DeepLinkERPNavigation.includeMexicoExpenseDesktopIcon(frappe.boot.desktop_icons, layout));
+		if (projected === layout) return false;
+		// Native rendering only; never save or reset the user's Desktop Layout.
+		desktop.data = projected;
+		desktop.update();
+		return true;
+	}
+
 	function refreshDeskEnhancements() {
+		if (ensureMexicoExpenseHomeIcon()) return;
+		patchSidebarMenuIcons();
 		patchSidebarSubtitle();
 		applyBranding();
 		if (window.DeepLinkERPInterfaceMode) {
@@ -672,6 +715,7 @@
 		bindDeskEvents();
 	}
 
+	patchSidebarMenuIcons();
 	if (document.readyState === "loading") {
 		document.addEventListener("DOMContentLoaded", initialize);
 	} else {

@@ -1,6 +1,9 @@
 """Procurement reads and native Payment Entry drafts; never submit or post GL here."""
 from __future__ import annotations
 
+from frappe import _ as _i18n
+
+
 import hashlib
 import json
 import re
@@ -90,9 +93,9 @@ def amount(value):
     try:
         value = Decimal(str(value or 0))
     except (InvalidOperation, ValueError):
-        raise ValueError("金额必须为有效数字")
+        raise ValueError(_i18n("金额必须为有效数字"))
     if not value.is_finite():
-        raise ValueError("金额必须为有限数字")
+        raise ValueError(_i18n("金额必须为有限数字"))
     return value
 
 
@@ -106,9 +109,18 @@ def _require_fields(doctype, fields, parenttype=None):
     levels = set(meta.get_permlevel_access(permission_type="read", parenttype=parenttype))
     permitted.update(df.fieldname for df in meta.fields if df.fieldtype in ("Table", "Table MultiSelect") and df.permlevel in levels)
     if not set(fields) <= permitted:
-        frappe.throw("无权查看完整关联或金额字段", frappe.PermissionError)
+        frappe.throw(_i18n("无权查看完整关联或金额字段"), frappe.PermissionError)
     if reader:
         reader.fields.add(key)
+
+
+def can_read_fields(doctype, fields, parenttype=None):
+    with _quiet_link_errors():
+        try:
+            _require_fields(doctype, fields, parenttype)
+        except frappe.PermissionError:
+            return False
+    return True
 
 
 def _read(doctype, name, fields=()):
@@ -216,7 +228,7 @@ def receipt_eligibility(order, *, can_create, reversal_pending=False):
 
 def _receipt_payment_source(source_doctype):
     if source_doctype == "Purchase Order":
-        frappe.throw("采购订单仅支持入库；请从采购入库确认应付后付款，独立预付款请在原生财务付款单处理")
+        frappe.throw(_i18n("采购订单仅支持入库；请从采购入库确认应付后付款，独立预付款请在原生财务付款单处理"))
 
 
 def payment_target(source_doctype, source_name, purchase_invoice=None):
@@ -226,7 +238,7 @@ def payment_target(source_doctype, source_name, purchase_invoice=None):
     if chain["incomplete_links"]:
         frappe.throw(LINK_WARNING)
     if source.docstatus != 1 or source.get("is_return"):
-        frappe.throw("来源必须为已提交且非退货的采购单据")
+        frappe.throw(_i18n("来源必须为已提交且非退货的采购单据"))
     from .purchase_source_service import payment_guard
     for order_name in chain["orders"]:
         payment_guard(source if source_doctype == "Purchase Order" and source.name == order_name else _read("Purchase Order",order_name))
@@ -234,13 +246,13 @@ def payment_target(source_doctype, source_name, purchase_invoice=None):
         target = _current("Purchase Invoice", purchase_invoice)
         _require_fields("Purchase Invoice", PI_FIELDS)
         if purchase_invoice not in _invoice_names(source_doctype, source_name):
-            frappe.throw("应付单与当前采购单据没有明确关联")
+            frappe.throw(_i18n("应付单与当前采购单据没有明确关联"))
         if target.company != source.company or target.supplier != source.supplier:
-            frappe.throw("付款公司和供应商必须与来源一致")
+            frappe.throw(_i18n("付款公司和供应商必须与来源一致"))
         if not invoice_payment_eligible(target):
-            frappe.throw("应付单未提交、为退货或已暂停付款")
+            frappe.throw(_i18n("应付单未提交、为退货或已暂停付款"))
         return source, target, invoice_balance(target)
-    frappe.throw("尚无已提交应付，请先从采购入库确认应付")
+    frappe.throw(_i18n("尚无已提交应付，请先从采购入库确认应付"))
 
 
 LINK_WARNING = "关联缺失或无权读取，请在原生单据核对；快捷付款/确认应付已禁用"
@@ -249,14 +261,14 @@ RECEIPT_FIELDS = ["name", "supplier_name", "supplier", "posting_date", "status",
 RECEIPT_COLUMNS = {"name": "采购入库单号", "supplier_name": "供应商名称", "supplier": "供应商编码",
                    "posting_date": "入库日期", "status": "入库状态", "company": "公司", "currency": "入库币种",
                    "grand_total": "入库金额", "docstatus": "单据状态", "is_return": "是否退货",
-                   "orders": "采购订单", "payment_state": "付款状态",
+                   "orders": "采购订单", "invoices": "关联采购应付", "quantities": "本次入库", "per_billed": "应付进度%", "payment_state": "付款状态",
                    "shared_payable": "共享应付整单范围", "settlement_state": "已付/核销状态",
                    "settled": "已付/核销（各币种及整单范围）", "outstanding": "未付（各币种及整单范围）"}
 PAYMENT_COLUMNS = {"name": "付款单", "posting_date": "付款日期", "supplier": "供应商", "company": "公司",
                    "payment_type": "付款类型", "amount": "金额", "currency": "付款币种", "bank_account": "记账账户",
                    "state": "付款状态", "remarks": "摘要", "references": "核销引用", "allocation_currency": "核销币种",
                    "vouchers": "会计凭证", "sync_issues": "凭证同步状态"}
-PAYABLE_COLUMNS = {"name": "应付单号", "posting_date": "应付日期", "supplier": "供应商", "company": "公司",
+PAYABLE_COLUMNS = {"name": "应付单号", "posting_date": "应付日期", "supplier": "供应商", "company": "公司", "bill_no": "供应商发票号", "due_date": "到期日",
                    "grand_total": "应付原币金额", "invoice_currency": "应付原币币种",
                    "total": "应付金额", "settled": "已付 / 核销", "outstanding": "未付余额", "currency": "应付账户币种",
                    "status": "应付状态", "orders": "采购订单", "receipts": "采购入库"}
@@ -301,7 +313,7 @@ def _normalize_filter(doctype, field, operator, value):
     from frappe.utils.data import get_filter
     normalized = get_filter(doctype, [doctype, field, operator, value])
     if normalized.doctype != doctype or normalized.fieldname != field:
-        frappe.throw("跨单据或明细筛选请在原生高级列表处理")
+        frappe.throw(_i18n("跨单据或明细筛选请在原生高级列表处理"))
     return [doctype, field, normalized.operator.lower(), normalized.value]
 
 
@@ -311,16 +323,16 @@ def _native_filters(doctype, value, allowed):
         value = [[field, *(condition if isinstance(condition, (list, tuple)) else ["=", condition])]
                  for field, condition in value.items()]
     if not isinstance(value, list):
-        frappe.throw("原生筛选条件必须为列表或对象")
+        frappe.throw(_i18n("原生筛选条件必须为列表或对象"))
     result = []
     for entry in value:
         if not isinstance(entry, (list, tuple)) or len(entry) not in (3, 4):
-            frappe.throw("原生筛选条件格式无效")
+            frappe.throw(_i18n("原生筛选条件格式无效"))
         if len(entry) == 4 and entry[0] != doctype:
-            frappe.throw("不支持跨单据筛选")
+            frappe.throw(_i18n("不支持跨单据筛选"))
         field, operator, operand = entry[-3:]
         if field not in allowed:
-            frappe.throw("不支持此父单据字段；明细筛选请在原生高级列表处理")
+            frappe.throw(_i18n("不支持此父单据字段；明细筛选请在原生高级列表处理"))
         _require_fields(doctype, {field})
         result.append(_normalize_filter(doctype, field, str(operator).lower(), operand))
     return result
@@ -331,10 +343,10 @@ def _order_by(doctype, value, allowed):
     for part in str(value or "posting_date desc").split(","):
         match = re.fullmatch(r"\s*(?:(?:`([^`]+)`|([a-z_][a-z0-9_ ]*))\s*\.\s*)?(?:`([a-z_][a-z0-9_]*)`|([a-z_][a-z0-9_]*))\s*(asc|desc)?\s*", part, re.I)
         if not match:
-            frappe.throw("排序字段无效")
+            frappe.throw(_i18n("排序字段无效"))
         table, field = match[1] or match[2], match[3] or match[4]
         if (table and table != "tab" + doctype) or field not in allowed:
-            frappe.throw("排序字段无效")
+            frappe.throw(_i18n("排序字段无效"))
         _require_fields(doctype, {field})
         clauses.append(field + " " + (match[5] or "asc").lower())
     if not any(clause.startswith("name ") for clause in clauses):
@@ -346,9 +358,9 @@ def _pagination(start, page_length):
     try:
         start, page_length = int(start), int(page_length)
     except (TypeError, ValueError):
-        frappe.throw("分页参数无效")
+        frappe.throw(_i18n("分页参数无效"))
     if start < 0 or not 1 <= page_length <= 2500:
-        frappe.throw("分页参数无效")
+        frappe.throw(_i18n("分页参数无效"))
     return start, page_length
 
 
@@ -357,7 +369,7 @@ def _export(doctype, rows, columns, allowed):
                                         for row in rows))
     columns = json.loads(columns) if isinstance(columns, str) else columns or list(allowed)
     if not isinstance(columns, list) or not columns or len(set(columns)) != len(columns) or any(column not in allowed for column in columns):
-        frappe.throw("导出列无效")
+        frappe.throw(_i18n("导出列无效"))
     columns = list(columns)
     currencies = ([("invoice_currency", {"grand_total"}), ("currency", {"total", "settled", "outstanding"})]
                   if doctype == "Purchase Invoice" else [("currency", {"grand_total", "amount"})])
@@ -371,7 +383,7 @@ def _export(doctype, rows, columns, allowed):
     # Prevent spreadsheet formula interpretation of source text.
     def value(row, column):
         cell = row.get(column)
-        if column == "posting_date":
+        if column in ("posting_date", "due_date"):
             cell = getdate(cell) if cell else None
         elif column == "allocation_currency":
             cell = ", ".join(sorted({ref["currency"] for ref in row["references"] if ref.get("currency")}))
@@ -432,7 +444,7 @@ def _source_links(doc, doctype, field, warnings):
 
 def _source(doctype, name):
     if doctype not in SOURCES:
-        frappe.throw("仅支持采购订单和采购入库")
+        frappe.throw(_i18n("仅支持采购订单和采购入库"))
     return _read(doctype, name, SOURCE_FIELDS)
 
 
@@ -467,7 +479,7 @@ def invoice_balance(doc):
     elif currency == frappe.get_cached_value("Company", doc.company, "default_currency"):
         total = amount(doc.get("base_" + total_field))
     else:
-        frappe.throw("应付账户币种无法安全换算，请打开原生应付单核对")
+        frappe.throw(_i18n("应付账户币种无法安全换算，请打开原生应付单核对"))
     outstanding = amount(doc.outstanding_amount)
     return {"currency": currency, "total": float(total), "settled": float(total - outstanding),
             "outstanding": float(outstanding)}
@@ -501,7 +513,7 @@ def summarize(invoices):
 def get_purchase_payables(company=None, supplier=None, search=None, from_date=None, to_date=None,
                           start=0, page_length=100, export_format=None, columns=None, order_by=None):
     if not frappe.has_permission("Payment Entry", "read"):
-        frappe.throw("采购人员请在采购订单查看订单进度；应付与付款办理由财务处理", frappe.PermissionError)
+        frappe.throw(_i18n("采购人员请在采购订单查看订单进度；应付与付款办理由财务处理"), frappe.PermissionError)
     token = _record_reader.set(_RecordReader())
     try:
         return _get_purchase_payables(company, supplier, search, from_date, to_date, start, page_length, export_format, columns, order_by)
@@ -517,6 +529,7 @@ def _get_purchase_payables(company, supplier, search, from_date, to_date, start,
     """
     fields = PI_FIELDS | {"name", "posting_date", "status"}
     _require_fields("Purchase Invoice", fields)
+    optional = {"bill_no", "due_date"} & set(get_permitted_fields("Purchase Invoice", permission_type="read"))
     _require_fields("Purchase Invoice Item", {"purchase_order", "purchase_receipt"}, "Purchase Invoice")
     start, page_length = _pagination(start, page_length)
     filters = {key: value for key, value in (("company", company), ("supplier", supplier)) if value}
@@ -525,7 +538,7 @@ def _get_purchase_payables(company, supplier, search, from_date, to_date, start,
     candidates = frappe.get_list("Purchase Invoice", filters=filters,
         or_filters=[["Purchase Invoice Item", field, "is", "set"]
                     for field in ("purchase_order", "purchase_receipt")],
-        fields=["name"], order_by=_order_by("Purchase Invoice", order_by, fields), limit_page_length=0)
+        fields=["name"], order_by=_order_by("Purchase Invoice", order_by, fields | optional), limit_page_length=0)
     reader = _record_reader.get()
     reader.preload("Purchase Invoice", [row.name for row in candidates])
     invoices = [doc for (dt, _), doc in reader.docs.items() if dt == "Purchase Invoice" and doc]
@@ -541,26 +554,28 @@ def _get_purchase_payables(company, supplier, search, from_date, to_date, start,
         with _quiet_link_errors():
             try:
                 doc = _read("Purchase Invoice", candidate.name, fields)
-                if search and str(search).casefold() not in f"{doc.name} {doc.supplier}".casefold():
-                    continue
                 orders = _source_links(doc, "Purchase Order", "purchase_order", warnings)
                 receipts = _source_links(doc, "Purchase Receipt", "purchase_receipt", warnings)
             except (frappe.PermissionError, frappe.DoesNotExistError):
                 continue
         if not orders and not receipts:
             continue
+        extra = {field: doc.get(field) for field in optional}
+        if search and str(search).casefold() not in " ".join(
+                [doc.name, doc.supplier, str(extra.get("bill_no") or ""), *orders, *receipts]).casefold():
+            continue
         source_type, source_name = ("Purchase Receipt", receipts[0]) if receipts else ("Purchase Order", orders[0])
         invoice = _invoice_row(doc, source_type, source_name)
         rows.append({**invoice, "posting_date": doc.posting_date, "supplier": doc.supplier,
                      "company": doc.company, "invoice_currency": doc.currency, "grand_total": doc.grand_total,
-                     "status": doc.status, "orders": orders, "receipts": receipts, "warnings": warnings,
+                     "status": doc.status, "orders": orders, "receipts": receipts, "warnings": warnings, **extra,
                      "source_type": source_type, "source_name": source_name,
                      "can_pay": bool(invoice["can_pay"] and not warnings
                                      and frappe.has_permission("Payment Entry", "read")
                                      and frappe.has_permission("Payment Entry", "create"))})
     if export_format:
         if export_format != "xlsx":
-            frappe.throw("导出格式无效")
+            frappe.throw(_i18n("导出格式无效"))
         return _export("Purchase Invoice", rows, columns, PAYABLE_COLUMNS)
     return {"rows": rows[start:start + page_length], "total_count": len(rows), "totals": summarize(rows),
             "notice": "仅显示关联可读采购订单或采购入库的原生应付单。金额与余额均为整张应付单，可能包含其他费用；不是采购成本或某张入库的分摊金额。草稿、退货、取消分别显示，草稿和取消不计应付余额。"}
@@ -697,9 +712,9 @@ def _payment_records(company, supplier, purchase_order, purchase_receipt, search
         try:
             state = int(state)
         except (TypeError, ValueError):
-            frappe.throw("付款状态无效")
+            frappe.throw(_i18n("付款状态无效"))
         if state not in (0, 1, 2):
-            frappe.throw("付款状态无效")
+            frappe.throw(_i18n("付款状态无效"))
         filters["docstatus"] = state
     allowed = _query_fields("Payment Entry")
     query = _native_filters("Payment Entry", filters, allowed | {"party_type"}) + _native_filters("Payment Entry", native_filters, allowed)
@@ -753,7 +768,7 @@ def _payment_records(company, supplier, purchase_order, purchase_receipt, search
         _decorate_payments(page)
     if export_format:
         if export_format != "xlsx":
-            frappe.throw("仅支持 XLSX 导出")
+            frappe.throw(_i18n("仅支持 XLSX 导出"))
         return _export("Payment Entry", rows, columns, PAYMENT_COLUMNS)
     groups = {}
     for row in rows:
@@ -901,7 +916,7 @@ def get_receipt_list(filters=None, start=0, page_length=100, native_filters=None
 def _receipt_list(filters, start, page_length, native_filters, or_filters, order_by, search, export_format, columns):
     filters = json.loads(filters) if isinstance(filters, str) else filters or {}
     if not isinstance(filters, dict):
-        frappe.throw("筛选条件必须为对象")
+        frappe.throw(_i18n("筛选条件必须为对象"))
     query = {}
     for field in ("company", "supplier", "status"):
         if filters.get(field):
@@ -910,6 +925,11 @@ def _receipt_list(filters, start, page_length, native_filters, or_filters, order
         query["posting_date"] = ["between", [filters.get("from_date") or "1900-01-01", filters.get("to_date") or "2999-12-31"]]
     fields = [*RECEIPT_FIELDS, "modified"]  # Version metadata is not an export column.
     _require_fields("Purchase Receipt", fields)
+    permitted = set(get_permitted_fields("Purchase Receipt", permission_type="read"))
+    if "per_billed" in permitted:
+        fields.append("per_billed")
+    can_read_quantities = can_read_fields("Purchase Receipt", {"items"}) and can_read_fields(
+        "Purchase Receipt Item", {"qty", "uom"}, "Purchase Receipt")
     start, page_length = _pagination(start, page_length)
     allowed = _query_fields("Purchase Receipt")
     query = _native_filters("Purchase Receipt", query, allowed) + _native_filters("Purchase Receipt", native_filters, allowed)
@@ -940,6 +960,12 @@ def _receipt_list(filters, start, page_length, native_filters, or_filters, order
             row.update({key: chain[key] for key in ("orders", "balances", "can_create", "reason", "warnings", "incomplete_links")})
             row["can_create_invoice"] = chain["can_create_invoice"]
             row["draft_invoices"] = chain["draft_invoices"]
+            row["invoices"] = [invoice["name"] for invoice in chain["invoices"]]
+            if can_read_quantities:
+                grouped = {}
+                for item in reader.doc("Purchase Receipt", row.name).items:
+                    grouped[item.uom] = grouped.get(item.uom, Decimal(0)) + amount(item.qty)
+                row["quantities"] = [{"uom": unit, "qty": float(qty)} for unit, qty in grouped.items()]
             row["draft_orders"] = chain["draft_orders"]
             row["reversal"] = chain.get("reversal")
             row["shared_payable"] = bool(not chain["incomplete_links"] and any(invoice["shared"] for invoice in chain["invoices"]))
@@ -954,7 +980,7 @@ def _receipt_list(filters, start, page_length, native_filters, or_filters, order
             row.update(balances=[], orders=[], can_create=False, can_create_invoice=False, draft_invoices=[], shared_payable=False, settlement_state="余额不可见", reason=LINK_WARNING, payment_state="关联缺失或无权读取", warnings=[LINK_WARNING], incomplete_links=True)
     if export_format:
         if export_format != "xlsx":
-            frappe.throw("仅支持 XLSX 导出")
+            frappe.throw(_i18n("仅支持 XLSX 导出"))
         return _export("Purchase Receipt", rows, columns, RECEIPT_COLUMNS)
     return {"rows": rows, "total_count": len(visible), "totals": [{"currency": currency, "grand_total": float(value)} for currency, value in sorted(totals.items())]}
 
@@ -968,18 +994,18 @@ def create_payment_draft(source_doctype, source_name, purchase_invoice=None, amo
     if get_purchase_chain(source_doctype, source_name, include_payments=False)["incomplete_links"]:
         frappe.throw(LINK_WARNING)
     if source.docstatus != 1 or source.get("is_return"):
-        frappe.throw("来源必须为已提交且非退货的采购单据")
+        frappe.throw(_i18n("来源必须为已提交且非退货的采购单据"))
     if not frappe.has_permission("Payment Entry", "create"):
-        frappe.throw("没有创建付款单权限", frappe.PermissionError)
+        frappe.throw(_i18n("没有创建付款单权限"), frappe.PermissionError)
     if not re.fullmatch(r"[a-zA-Z0-9-]{16,80}", str(request_id or "")):
-        frappe.throw("缺少有效请求标识，请刷新付款抽屉")
+        frappe.throw(_i18n("缺少有效请求标识，请刷新付款抽屉"))
     allocation_rows = _payment_allocations(allocations) if sources is not None else None
     try:
         value = sum((amount(row["amount"]) for row in allocation_rows), Decimal(0)) if allocation_rows is not None else amount(amount_to_pay)
     except ValueError as exc:
         frappe.throw(str(exc))
     if value <= 0:
-        frappe.throw("本次金额必须大于0")
+        frappe.throw(_i18n("本次金额必须大于0"))
     payload = [source_doctype, source_name, purchase_invoice, str(value), bank_account, str(posting_date or nowdate()), remarks or "", reference_no or ""]
     if sources is not None:
         from .purchase_document_actions import _batch_sources
@@ -996,11 +1022,11 @@ def create_payment_draft(source_doctype, source_name, purchase_invoice=None, amo
             source = context["sources"][0]
             by_name = {doc.name: (doc, balance) for doc, balance in context["targets"]}
             if any(row["name"] not in by_name for row in allocation_rows):
-                frappe.throw("应付单不属于所选真实采购链或当前不可付款")
+                frappe.throw(_i18n("应付单不属于所选真实采购链或当前不可付款"))
             targets = [(by_name[row["name"]][0], by_name[row["name"]][1], amount(row["amount"])) for row in allocation_rows]
         for _target, balance, allocated in targets:
             if allocated > amount(balance["outstanding"]):
-                frappe.throw("本次金额超过最新未付余额，请刷新")
+                frappe.throw(_i18n("本次金额超过最新未付余额，请刷新"))
         _bank_account(bank_account, source.company, targets[0][1]["currency"], for_update=True)
         from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
         entry = None
@@ -1010,17 +1036,17 @@ def create_payment_draft(source_doctype, source_name, purchase_invoice=None, amo
             _require_fields("Payment Entry", set(compatible) | {"deductions", "references"})
             _require_fields("Payment Entry Reference", {"reference_doctype", "reference_name", "outstanding_amount", "allocated_amount", "payment_term"}, "Payment Entry")
             if native.get("deductions") or native.paid_from_account_currency != native.paid_to_account_currency:
-                frappe.throw("原生付款包含扣款或跨币种设置，请打开原生付款单处理")
+                frappe.throw(_i18n("原生付款包含扣款或跨币种设置，请打开原生付款单处理"))
             if entry is not None and any(native.get(field) != entry.get(field) for field in compatible):
-                frappe.throw("合并付款的应付账户、币种或原生汇率设置不一致，请打开原生付款单处理")
+                frappe.throw(_i18n("合并付款的应付账户、币种或原生汇率设置不一致，请打开原生付款单处理"))
             remaining = allocated
             for ref in native.references:
                 if ref.reference_doctype != target.doctype or ref.reference_name != target.name:
-                    frappe.throw("原生付款引用发生变化，请在原生单据处理")
+                    frappe.throw(_i18n("原生付款引用发生变化，请在原生单据处理"))
                 ref.allocated_amount = float(min(remaining, max(Decimal(0), amount(ref.outstanding_amount))))
                 remaining -= amount(ref.allocated_amount)
             if remaining:
-                frappe.throw("应付付款计划无法完整分配本次金额，请在原生付款单处理")
+                frappe.throw(_i18n("应付付款计划无法完整分配本次金额，请在原生付款单处理"))
             if entry is None:
                 entry = native
             else:
@@ -1035,7 +1061,7 @@ def create_payment_draft(source_doctype, source_name, purchase_invoice=None, amo
         entry.remarks = str(remarks or "")[:1000] or f"采购付款：{source.name} / {target.name}"
         entry.insert()  # normal Frappe validation, workflow, field and document permissions
         if entry.docstatus != 0:
-            frappe.throw("付款草稿状态异常")
+            frappe.throw(_i18n("付款草稿状态异常"))
         return {"doctype": "Payment Entry", "name": entry.name, "docstatus": 0, "reused": False}
 
     def replay(previous):
@@ -1056,9 +1082,9 @@ def create_payment_draft(source_doctype, source_name, purchase_invoice=None, amo
 def _payment_allocations(allocations):
     rows = frappe.parse_json(allocations) if isinstance(allocations, str) else allocations
     if not isinstance(rows, list) or not rows or len(rows) > 100 or any(not isinstance(row, dict) or not row.get("name") or set(row) != {"name", "amount"} for row in rows):
-        frappe.throw("请明确每张应付单的本次付款金额")
+        frappe.throw(_i18n("请明确每张应付单的本次付款金额"))
     if len({row["name"] for row in rows}) != len(rows) or any(amount(row["amount"]) <= 0 for row in rows):
-        frappe.throw("应付单不得重复且每笔付款金额必须大于0")
+        frappe.throw(_i18n("应付单不得重复且每笔付款金额必须大于0"))
     return sorted(rows, key=lambda row: row["name"])
 
 
@@ -1071,9 +1097,9 @@ def _payment_batch_targets(source_doctype, sources, check_versions=False):
         for original, chosen in zip(originals, selected, strict=False):
             _version(original, chosen.get("modified"))
     if any(doc.docstatus != 1 or doc.get("is_return") for doc in originals):
-        frappe.throw("所选来源必须已提交且非退货")
+        frappe.throw(_i18n("所选来源必须已提交且非退货"))
     if any((doc.company, doc.supplier, doc.currency) != (originals[0].company, originals[0].supplier, originals[0].currency) for doc in originals):
-        frappe.throw("合并付款要求同公司、供应商和币种")
+        frappe.throw(_i18n("合并付款要求同公司、供应商和币种"))
     candidates = {}
     for original in originals:
         chain = get_purchase_chain(source_doctype, original.name, include_payments=False)
@@ -1083,16 +1109,16 @@ def _payment_batch_targets(source_doctype, sources, check_versions=False):
             if invoice["docstatus"] == 1 and invoice["can_pay"]:
                 candidates.setdefault(invoice["name"], original.name)
     if not candidates:
-        frappe.throw("所选采购链尚无已提交应付；多订单预付款请逐单或在原生付款单处理")
+        frappe.throw(_i18n("所选采购链尚无已提交应付；多订单预付款请逐单或在原生付款单处理"))
     targets = []
     for name, original_name in sorted(candidates.items()):
         _, invoice, balance = payment_target(source_doctype, original_name, name)
         if invoice.currency != originals[0].currency or balance["currency"] != originals[0].currency:
-            frappe.throw("应付核销币种与所选来源不一致，请在原生付款单处理")
+            frappe.throw(_i18n("应付核销币种与所选来源不一致，请在原生付款单处理"))
         if amount(balance["outstanding"]) > 0:
             targets.append((invoice, balance))
     if not targets:
-        frappe.throw("所选应付已结清或不可付款，请刷新")
+        frappe.throw(_i18n("所选应付已结清或不可付款，请刷新"))
     return {"sources": originals, "targets": targets}
 
 

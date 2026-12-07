@@ -5,6 +5,9 @@ Order creation uses native permissions, never a receipt/payment/GL.
 """
 from __future__ import annotations
 
+from frappe import _ as _i18n
+
+
 import copy
 import json
 import re
@@ -13,7 +16,7 @@ from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from datetime import UTC, datetime, timezone
 from decimal import Decimal
-from urllib.parse import urlencode
+from html import escape
 
 import frappe
 from frappe.model import get_permitted_fields
@@ -23,6 +26,7 @@ from . import purchase_source_contract as contract
 from .operating_expense_contract import digest
 from .purchase_repost_boundary import initialize, procurement_entry
 from . import purchase_source_rules as source_rules
+from . import purchase_approval_supplier
 
 DOCTYPE = "OA Purchase Request"
 SOURCE_FIELD = "custom_purchase_source_json"
@@ -57,8 +61,12 @@ def _json(value):
 
 def _version(source, evidence, adaptation=None):
     parts = [source.get("version"), evidence.get("version")]
+    if source.get("subsidiary_subject_version"):
+        parts.append(source["subsidiary_subject_version"])
     if adaptation is not None:
         parts.append(adaptation["preview_fingerprint"])
+        if source.get("approval_supplier"):
+            parts.append(source["approval_supplier"])
     return digest(parts)
 
 
@@ -69,19 +77,23 @@ def _native(doctype, name, permission="read"):
         from frappe.permissions import get_user_permissions
         allowed = get_user_permissions(frappe.session.user).get("Company", [])
         if allowed and name not in {p.doc for p in allowed}:
-            frappe.throw("无权访问此公司", frappe.PermissionError)
+            frappe.throw(_i18n("无权访问此公司"), frappe.PermissionError)
     elif doc.get("company"):
         _native("Company", doc.company)
     return doc
 
 
-def _write_fields(doctype, fields, parenttype=None):
+def _can_write_fields(doctype, fields, parenttype=None):
     allowed = set(get_permitted_fields(doctype, parenttype=parenttype, permission_type="write"))
     meta = frappe.get_meta(doctype)
     levels = set(meta.get_permlevel_access(permission_type="write", parenttype=parenttype))
     allowed.update(f.fieldname for f in meta.fields if f.fieldtype in ("Table","Table MultiSelect") and f.permlevel in levels)
-    if not set(fields) <= allowed:
-        frappe.throw("没有权限填写完整采购字段", frappe.PermissionError)
+    return set(fields) <= allowed
+
+
+def _write_fields(doctype, fields, parenttype=None):
+    if not _can_write_fields(doctype, fields, parenttype):
+        frappe.throw(_i18n("没有权限填写完整采购字段"), frappe.PermissionError)
 
 
 def _confirmed_company(doc):
@@ -90,19 +102,22 @@ def _confirmed_company(doc):
     return doc.get("target_company") if doc.get("purchase_order") or frappe.utils.cint(doc.get(CONFIRMED_FIELD)) else None
 
 
-def _source(name, write=False):
+def _source(name, write=False, *, item_access=None):
     if write:
         initialize()
     doc = frappe.get_doc(DOCTYPE, name, for_update=write)
     doc.check_permission("write" if write else "read")
-    _source_read_fields()
+    if item_access is None:
+        _source_read_fields()
+    elif not any(item_access):
+        frappe.throw(_i18n("没有权限查看采购明细"), frappe.PermissionError)
     if not doc.get(SOURCE_FIELD):
-        frappe.throw("此采购申请尚未接入原始来源，请先同步核对")
+        frappe.throw(_i18n("此采购申请尚未接入原始来源，请先同步核对"))
     company = _confirmed_company(doc)
     if company:
         _native("Company", company)
     elif frappe.session.user != "Administrator" and "System Manager" not in frappe.get_roles():
-        frappe.throw("来源公司待确认，请由管理员核对", frappe.PermissionError)
+        frappe.throw(_i18n("来源公司待确认，请由管理员核对"), frappe.PermissionError)
     return doc
 
 
@@ -113,7 +128,7 @@ def _source_read_fields():
                 "description", "delivery_date", "payments_json", "payment_terms", "payment_date", "attachments_json",
                 BENEFICIARY_FIELD, PROPOSAL_FIELD, PROJECT_FIELD, CONFIRMED_FIELD}
     if not required <= set(get_permitted_fields(DOCTYPE, permission_type="read")):
-        frappe.throw("没有权限查看完整采购来源", frappe.PermissionError)
+        frappe.throw(_i18n("没有权限查看完整采购来源"), frappe.PermissionError)
     from .purchase_payment_service import _require_fields
     _require_fields(DOCTYPE,{"items","processors","payments"})
     for child,fields in (("OA Purchase Request Item",{"item_code","item_name","specification","qty","uom","amount"}),
@@ -125,6 +140,7 @@ def _source_read_fields():
 def _normalize(row, *, occurrences=None):
     # Reuse the existing DingTalk table/text extractor, not a second table parser.
     from overseas_costing.scripts.import_oa_logistics import (
+        _clean,
         _iter_form_components,
         extract_purchase_expense_rows,
     )
@@ -132,6 +148,7 @@ def _normalize(row, *, occurrences=None):
     prepared = copy.deepcopy(row)
     if isinstance(prepared.get("form_component_values"), str):
         prepared["form_component_values"] = json.loads(prepared["form_component_values"])
+    table_counts = {}
     # DingTalk has used both rowValue objects and arrays of cells. Adapt only
     # their envelope; the existing shared extractor still parses every cell.
     for component in _iter_form_components(prepared):
@@ -144,8 +161,22 @@ def _normalize(row, *, occurrences=None):
             continue
         if isinstance(rows,list):
             component["value"]=[{"rowValue":r} if isinstance(r,list) else r for r in rows]
-    details = [map_purchase_expense_row_to_item(r) for r in extract_purchase_expense_rows(prepared)]
+            if rows:
+                name = _clean(component.get("name") or component.get("label") or component.get("id"))
+                table_counts[name] = table_counts.get(name, 0) + 1
+    extracted = extract_purchase_expense_rows(prepared)
+    details = [map_purchase_expense_row_to_item(r) for r in extracted]
     result = contract.normalize(row, detail_rows=details, occurrences=occurrences)
+    vendor = purchase_approval_supplier.evidence(prepared.get("form_component_values") or [], result["items"],
+                                                row.get("purchase_remarks") or [], original_lines=extracted)
+    if not vendor and (result.get("supplier") or result.get("supplier_status") == "ambiguous"
+                       or any(item.get("supplier") for item in result["items"])):
+        vendor = {"basis": "form", "status": "missing"}  # A legacy prefix match is not supplier evidence.
+    if vendor:
+        result["approval_supplier"] = vendor  # Enrichment is not a change to a bound order's source fingerprint.
+    selected_tables = {item.get("_dingtalk_table_name") for item in extracted if not item.get("_purchase_text_source")}
+    if sum(table_counts.get(name, 0) for name in selected_tables) > 1:
+        result["ambiguous_purchase_tables"] = True
     # Original department IDs were omitted by the old projection. They enrich
     # adaptation scope without invalidating an unchanged, previously bound version.
     if row.get("originator_dept_id") or row.get("originator_dept_name"):
@@ -154,7 +185,7 @@ def _normalize(row, *, occurrences=None):
 
 
 def _cashier_snapshot(until):
-    from .operating_expenses import _request
+    from .purchase_cashier_http import _request
     items, cursor = [], None
     for _ in range(40):
         result = _request("/api/integrations/erp/purchase-expenses", {"limit":500, "until":until, **({"cursor":cursor} if cursor else {})})
@@ -163,37 +194,37 @@ def _cashier_snapshot(until):
         except (ValueError, TypeError):
             same_instant = False
         if not same_instant:
-            frappe.throw("采购出纳快照时间不符")
+            frappe.throw(_i18n("采购出纳快照时间不符"))
         items.extend(result["items"])
         if result["end"]:
             if len({i["source_id"] for i in items}) != len(items):
-                frappe.throw("采购出纳根标识重复，请管理员核对")
+                frappe.throw(_i18n("采购出纳根标识重复，请管理员核对"))
             return items
         if cursor == result["next_cursor"]:
-            frappe.throw("采购出纳分页未前进")
+            frappe.throw(_i18n("采购出纳分页未前进"))
         cursor = result["next_cursor"]
-    frappe.throw("采购出纳来源超过本次读取上限")
+    frappe.throw(_i18n("采购出纳来源超过本次读取上限"))
 
 
-def _fresh_source(doc):
+def _fresh_source(doc, *, until=None, cashier=None):
     from .operating_expenses import _oa_connection
     old = _json(doc.get(SOURCE_FIELD))
-    until = datetime.now(timezone.utc).isoformat()
+    until = until or datetime.now(timezone.utc).isoformat()
     rows, _ = oa.read_page(_oa_connection()._connection, 1, until, identity=old["oa_identity"], process_codes=contract.PROCESS_CODES)
     occurrences = contract._field_occurrences(rows[0]) if len(rows) == 1 else None
     if len(rows) != 1 or not contract.in_scope(rows[0], occurrences=occurrences):
-        frappe.throw("采购来源已移出中国/墨西哥2026范围或不存在，请核对原单")
+        frappe.throw(_i18n("采购来源已移出中国/墨西哥2026范围或不存在，请核对原单"))
     source = _normalize(rows[0], occurrences=occurrences)
     if source["oa_identity"] != old["oa_identity"]:
-        frappe.throw("采购来源身份不符")
-    return source, contract.payment_evidence(source, _cashier_snapshot(until))
+        frappe.throw(_i18n("采购来源身份不符"))
+    return source, contract.payment_evidence(source, _cashier_snapshot(until) if cashier is None else cashier)
 
 
 def _assert_current(source, evidence, expected_version, adaptation=None):
     if _version(source, evidence, adaptation) != expected_version:
-        frappe.throw("来源或付款证据已变化，请刷新后重新核对")
+        frappe.throw(_i18n("来源或付款证据已变化，请刷新后重新核对"))
     if not source.get("eligible"):
-        frappe.throw("采购来源未审批通过、已拒绝或撤销，不能办理")
+        frappe.throw(_i18n("采购来源未审批通过、已拒绝或撤销，不能办理"))
 
 
 def _validate_items(items):
@@ -201,19 +232,28 @@ def _validate_items(items):
         item = _native("Item", row["item_code"])
         _native("UOM", row["uom"])
         if item.get("disabled") or not item.get("is_purchase_item"):
-            frappe.throw("物料必须为启用的采购物料")
+            frappe.throw(_i18n("物料必须为启用的采购物料"))
         units = {item.stock_uom} | {u.uom for u in item.get("uoms") or []}
         if row["uom"] not in units:
-            frappe.throw("采购单位未在物料中维护，请先核对单位换算")
+            frappe.throw(_i18n("采购单位未在物料中维护，请先核对单位换算"))
 
 
-def _validate_buyer_company(doc, company, correction_reason):
+def _validate_buyer_company(doc, company, correction_reason, *, automatic=False):
     if not doc.get("target_company") or doc.target_company == company:
         return
     if doc.get("purchase_order") or frappe.utils.cint(doc.get(CONFIRMED_FIELD)) or not frappe.utils.cint(doc.get("backfill_imported")):
-        frappe.throw("来源公司与采购订单公司不一致")
-    if not str(correction_reason or "").strip():
-        frappe.throw("原申请组织仅为采购公司建议；更正采购公司请填写核对说明")
+        frappe.throw(_i18n("来源公司与采购订单公司不一致"))
+    if not automatic and not str(correction_reason or "").strip():
+        frappe.throw(_i18n("原申请组织仅为采购公司建议；更正采购公司请填写核对说明"))
+
+
+def _validate_approval_company(source, company, doc):
+    subject = source.get(contract.PURCHASING_SUBJECT_FIELD)
+    expected = source_rules.purchasing_subject(source) if subject else None
+    if not subject and source.get("purchasing_company_status") not in ("unique", "ambiguous"):
+        expected = source_rules.reviewed_subsidiary(source, doc)
+    if (subject or expected) and expected != company:
+        frappe.throw(_i18n("原审批的服务主体与采购公司不一致，请先核对"))
 
 
 def _project_company(project, company):
@@ -256,7 +296,7 @@ def _select_roles(doc, source, company, beneficiary_company=None, project=None):
         if chosen:
             native = _native(doctype, str(chosen).strip())
             if doctype == "Project" and not _project_company(native, company):
-                frappe.throw("项目必须启用且明确属于采购公司，请选择有效项目或明确留空")
+                frappe.throw(_i18n("项目必须启用且明确属于采购公司，请选择有效项目或明确留空"))
             values[key] = native.name
             continue
         if explicit is not None and key == "project":
@@ -281,14 +321,20 @@ def _role_projection(doc, source):
             return None
 
     company = _confirmed_company(doc)
+    approval_company = source_rules.purchasing_subject(source)
+    if not source.get(contract.PURCHASING_SUBJECT_FIELD) and source.get("purchasing_company_status") not in ("unique", "ambiguous"):
+        approval_company = source_rules.reviewed_subsidiary(source, doc)
+    approval_company = visible("Company", approval_company, "审批服务主体")
     proposal = doc.get(PROPOSAL_FIELD)
     if not proposal and not company and frappe.utils.cint(doc.get("backfill_imported")):
         proposal = doc.get("target_company")  # Preserve the old hint without relabeling it as confirmed.
     proposal = visible("Company", proposal, "建议采购公司")
     beneficiary = _role_candidate(source,"beneficiary_company","Company")
     project = _role_candidate(source,"project","Project",company or proposal)
-    if not company:
+    if not company and not approval_company:
         warnings.append("采购公司待确认；申请人组织仅为采购公司建议")
+    elif company and approval_company and company != approval_company:
+        warnings.append("原审批的服务主体与采购公司不一致，请先核对")
     for label,candidate in (("最终使用/销售公司",beneficiary),("来源项目",project)):
         status = candidate["status"]
         if status == "ambiguous":
@@ -297,7 +343,7 @@ def _role_projection(doc, source):
             warnings.append(label + "未能匹配可访问的已有记录，请人工核对")
         elif status == "incompatible":
             warnings.append("来源项目未满足启用及采购公司归属条件；原文保留，原生采购项目留空或选择有效项目")
-    return {"purchasing_company":company, "company_confirmed":bool(company), "buyer_company_proposal":proposal,
+    return {"purchasing_company":company, "approval_company":approval_company, "company_confirmed":bool(company), "buyer_company_proposal":proposal,
             "beneficiary_company":visible("Company",doc.get(BENEFICIARY_FIELD),"已确认最终使用/销售公司"),
             "beneficiary_company_candidate":beneficiary["value"], "beneficiary_company_status":beneficiary["status"],
             "project":visible("Project",doc.get(PROJECT_FIELD),"已确认采购项目"),
@@ -325,6 +371,15 @@ def _role_projections(records, sources, permitted, purchase_orders):
         metadata = {dt: frappe.get_meta(dt) for dt in native_fields}
         tokens = {"Company": set(), "Project": set()}
         direct = {"Company": set(), "Project": set()}
+        approval_subjects = {}
+        legacy_names = {doc["name"] for doc in records
+            if doc.get(BENEFICIARY_FIELD) and not sources.get(doc["name"], {}).get(contract.PURCHASING_SUBJECT_FIELD)}
+        review_versions = {}
+        if legacy_names:
+            for version in frappe.get_all("Version", filters={"ref_doctype": DOCTYPE,
+                    "docname": ["in", sorted(legacy_names)], "data": ["like", '%"subsidiary_assignment"%']},
+                    fields=["docname", "data"], limit_page_length=0):
+                review_versions.setdefault(version.docname, []).append(version.data)
         forward_companies = {}
         source_names = {doc["name"] for doc in records}
         for order in purchase_orders.values():
@@ -343,6 +398,13 @@ def _role_projections(records, sources, permitted, purchase_orders):
             return doc.get("target_company") if not linked and doc.get(CONFIRMED_FIELD) in (True, 1, "1") else None
         for doc in records:
             source = sources.get(doc["name"], {})
+            subject = source.get(contract.PURCHASING_SUBJECT_FIELD) or {}
+            subject_name = subject.get("value") if subject.get("status") == "unique" else None
+            if not subject and source.get("purchasing_company_status") not in ("unique", "ambiguous") and doc["name"] in review_versions:
+                subject_name = source_rules.reviewed_subsidiary(source, frappe._dict(doc), review_versions[doc["name"]])
+            if subject_name and "target_company" in permitted:
+                approval_subjects[doc["name"]] = subject_name
+                tokens["Company"].add(subject_name)
             for key, dt, field in (("beneficiary_company", "Company", BENEFICIARY_FIELD), ("project", "Project", PROJECT_FIELD)):
                 raw = source.get(key)
                 if field in permitted and isinstance(raw, str) and raw.strip():
@@ -410,14 +472,18 @@ def _role_projections(records, sources, permitted, purchase_orders):
             company = purchasing_company(doc)
             company_doc = visible("Company", company)
             company = company_doc.name if company_doc else None
+            subject = approval_subjects.get(doc["name"])
+            approval_company = candidate({"company": subject}, "company", "Company", None)["value"] if subject else None
             proposal = doc.get(PROPOSAL_FIELD)
             if not proposal and not company and doc.get("backfill_imported"):
                 proposal = doc.get("target_company")
             proposal_doc = visible("Company", proposal)
-            role = {"purchasing_company": company, "company_confirmed": bool(company),
+            role = {"purchasing_company": company, "approval_company": approval_company, "company_confirmed": bool(company),
                 "buyer_company_proposal": proposal_doc.name if proposal_doc else None, "source_hint_label": "来源待核对"}
-            if not company:
+            if not company and not approval_company:
                 warnings.append("采购公司待确认；申请人组织仅为采购公司建议")
+            elif company and approval_company and company != approval_company:
+                warnings.append("原审批的服务主体与采购公司不一致，请先核对")
             for key, dt, field in (("beneficiary_company", "Company", BENEFICIARY_FIELD), ("project", "Project", PROJECT_FIELD)):
                 permitted_source = source if field in permitted else {}
                 match = candidate(permitted_source, key, dt, company)
@@ -447,13 +513,13 @@ def _bind(doc, order, source, evidence, correction_reason="", *, beneficiary_com
     # evidence. Borrow the SAME boundary before either OA evidence or Comment.
     with document_boundary(order):
         if order.get("custom_oa_purchase_expense") not in (None,"",doc.name):
-            frappe.throw("采购订单已关联另一条钉钉申请")
+            frappe.throw(_i18n("采购订单已关联另一条钉钉申请"))
         if not order.meta.has_field("custom_oa_purchase_expense"):
-            frappe.throw("采购关联字段未安装，请联系管理员")
+            frappe.throw(_i18n("采购关联字段未安装，请联系管理员"))
         # Rechecking the same link updates source evidence only, not the native PO.
         if order.get("custom_oa_purchase_expense") != doc.name:
             if order.docstatus == 1 and not order.meta.get_field("custom_oa_purchase_expense").allow_on_submit:
-                frappe.throw("该已提交订单不允许更新采购关联，请先核对元数据策略")
+                frappe.throw(_i18n("该已提交订单不允许更新采购关联，请先核对元数据策略"))
             order.custom_oa_purchase_expense=doc.name
             with managed_write():
                 order.save()  # Native permissions/update-after-submit still apply.
@@ -463,49 +529,83 @@ def _bind(doc, order, source, evidence, correction_reason="", *, beneficiary_com
                   "source_stale":0, "source_invalid":0, "source_pending":0, PENDING_FIELD:"", "sync_status":"Purchase Order Created"}
         if adaptation is not None:
             values[source_rules.ADOPTION_FIELD] = json.dumps({"source_version":source["version"],"plan":adaptation},ensure_ascii=False,default=str)
+        elif _working_state(doc):
+            envelope = _json(doc.get(source_rules.ADOPTION_FIELD))
+            envelope.pop("working")
+            values[source_rules.ADOPTION_FIELD] = json.dumps(envelope, ensure_ascii=False)
         frappe.db.set_value(DOCTYPE,doc.name,values)
         if correction_reason:
             doc.add_comment("Comment", "采购来源人工核对：" + str(correction_reason)[:2000])
 
 
 def _prepare_purchase_order(doc, source, company, supplier, currency, schedule_date, items, correction_reason="", beneficiary_company=None, project=None, *, automatic=False):
-    _validate_buyer_company(doc,company,correction_reason)
+    _validate_buyer_company(doc,company,correction_reason,automatic=automatic)
     if not company or not supplier or not schedule_date or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(schedule_date)):
-        frappe.throw("请明确选择公司、供应商和需求日期")
+        frappe.throw(_i18n("请明确选择公司、供应商和需求日期"))
     _native("Company",company); party = _native("Supplier",supplier); _native("Currency",currency)
+    _validate_approval_company(source, company, doc)
     if party.get("disabled"):
-        frappe.throw("供应商已停用")
+        frappe.throw(_i18n("供应商已停用"))
     if not frappe.has_permission("Purchase Order","create"):
-        frappe.throw("没有权限新建采购订单",frappe.PermissionError)
+        frappe.throw(_i18n("没有权限新建采购订单"),frappe.PermissionError)
     selected_beneficiary,selected_project = _select_roles(doc,source,company,beneficiary_company,project)
     try:
         selected = items if automatic else contract.validate_selection(source,currency,frappe.parse_json(items),correction_reason)
     except ValueError as exc:
         frappe.throw(str(exc))
     _validate_items(selected)
-    for raw, row in zip(source.get("items") or [], selected, strict=False):
+    source_items = source.get("items") or []
+    for index, row in enumerate(selected):
+        if row["item_code"] != source_rules.OUTSOURCE_SERVICE_CODE:
+            continue
+        original = source_items[index] if index < len(source_items) else {}
+        if original.get("item_code") != row["item_code"] or not original.get("original_billing"):
+            frappe.throw(_i18n("共享外包服务编码只能用于已核对的原审批外包明细"))
+    for raw, row in zip(source_items, selected, strict=False):
         if raw.get("item_code") == row.get("item_code") and raw.get("description"):
             row["description"] = raw["description"]
     fields = {"company","supplier","currency","schedule_date","items"}
     if selected_project:
         if not frappe.get_meta("Purchase Order").has_field("project"):
-            frappe.throw("采购订单项目字段未安装，请联系管理员")
+            frappe.throw(_i18n("采购订单项目字段未安装，请联系管理员"))
         fields.add("project")
     _write_fields("Purchase Order", fields)
     _write_fields("Purchase Order Item", {"item_code","qty","uom","rate","schedule_date"} | ({"description"} if any(r.get("description") for r in selected) else set()), "Purchase Order")
     order = frappe.new_doc("Purchase Order")
     order.company,order.supplier,order.currency,order.schedule_date = company,supplier,currency,schedule_date
+    if any(Decimal(str(row["rate"])) == 0 for row in selected):
+        # OA rates on this document are explicit, including zero. No buying rule may replace them.
+        _write_fields("Purchase Order", {"ignore_pricing_rule"})
+        order.ignore_pricing_rule = 1
     if selected_project:
         order.project = selected_project
     # Manual API retains its original today-based native behavior.
     order.transaction_date = source["apply_date"] if automatic else frappe.utils.nowdate()
     order.set("items",[])
     for row in selected:
-        order.append("items",{**row,"schedule_date":schedule_date})
+        item = order.append("items",{**row,"schedule_date":schedule_date})
+        if Decimal(str(row["rate"])) == 0:
+            # The native totals controller otherwise substitutes the buying price list for zero.
+            item.price_list_rate = 0
     return order, selected_beneficiary, selected_project
 
 
 def _insert_purchase_order(doc, order, source, evidence, correction_reason="", *, beneficiary_company=None, project=None, automatic=False, adaptation=None):
+    if automatic and adaptation and adaptation.get("draft_defaults"):
+        adaptation = {**adaptation, "verify_amounts_on_submit": True}
+        if adaptation.get("amount_basis") == "zero_price_draft":
+            _write_fields("Purchase Order Item", {"description"}, "Purchase Order")
+            for native, approved in zip(order.items, adaptation["items"], strict=True):
+                if approved.get("price_defaulted"):
+                    native.description = "\n".join(filter(None, (native.description, _i18n("审批未填单价，采购草稿按 0.00 计。"))))
+        adjustment = adaptation.get("amount_adjustment")
+        if adjustment:
+            _write_fields("Purchase Order Item", {"description"}, "Purchase Order")
+            line = order.items[0]
+            note = _i18n("建单时采用原审批明细合计 {0} {1}；原申请金额 {2}").format(
+                adjustment["detail_total"], order.currency, adjustment["requested"] or "—"
+            )
+            line.description = "\n".join(filter(None, (line.description, note)))
     order.insert()  # Any insertion/hook error escapes and rolls back the batch.
     _bind(doc,order,source,evidence,correction_reason,beneficiary_company=beneficiary_company,project=project,adaptation=adaptation)
     if automatic:
@@ -513,40 +613,81 @@ def _insert_purchase_order(doc, order, source, evidence, correction_reason="", *
     return {"name":order.name,"doctype":"Purchase Order"}
 
 
+def _has_other_purchase_order(doc, purchase_order=None):
+    filters = {"custom_oa_purchase_expense": doc.name}
+    if purchase_order:
+        filters["name"] = ("!=", purchase_order)
+    return bool(frappe.db.exists("Purchase Order", filters))
+
+
 @frappe.whitelist(methods=["POST"])
 @procurement_entry
-def create_purchase_order_from_source(name, expected_version, company, supplier, currency, schedule_date, items, correction_reason="", beneficiary_company=None, project=None):
+def create_purchase_order_from_source(name, expected_version, company, supplier, currency, schedule_date, items, correction_reason="", beneficiary_company=None, project=None, working_revision=None):
     doc = _source(name, write=True)
     if doc.get("purchase_order"):
         _native("Purchase Order",doc.purchase_order,"read")
         return {"name":doc.purchase_order,"doctype":"Purchase Order"}
+    if _has_other_purchase_order(doc):
+        frappe.throw(_i18n("已有采购订单反向关联，请先核对原订单"))
+    _check_working_revision(doc, working_revision)
+    submitted_rows = frappe.parse_json(items)
     source, evidence = _fresh_source(doc)
     adaptation = _adaptation_preview(doc, source, evidence)
     _assert_current(source,evidence,expected_version,adaptation)
     from .purchase_repost_boundary import acquire
     with acquire(_adaptation_keys(adaptation)) if adaptation is not None else nullcontext():
+        adopt_amounts = False
         if adaptation is not None:
             current = _adaptation_preview(doc,source,evidence)
             _assert_current(source,evidence,expected_version,current)
             adapted = _adapted_source(source,current)
+            explained = bool(str(correction_reason or "").strip())
+            override_buyer = current.get("buyer_basis") and company != current.get("company")
+            if override_buyer and not explained:
+                frappe.throw(_i18n("更改原审批的采购公司请填写核对说明"))
+            adopt_amounts = current.get("amount_basis") in ("detail_sum", "zero_price_draft") and not explained
+            if current.get("supplier") not in (None, *contract.PENDING_SUPPLIERS) and supplier != current["supplier"] and not explained:
+                frappe.throw(_i18n("更改审批供应商请填写核对说明"))
+            if supplier == contract.DRAFT_SUPPLIER:
+                if current.get("supplier") != supplier:
+                    frappe.throw(_i18n("供应商已可识别，请重新核对采购来源"))
+                source_rules.ensure_draft_supplier()
             try:
                 chosen = contract.validate_selection(adapted,currency,frappe.parse_json(items),correction_reason)
             except ValueError as error:
                 frappe.throw(str(error))
-            if current.get("rule"):
+            if current.get("rule") or any(
+                item.get("item_code") == source_rules.OUTSOURCE_SERVICE_CODE for item in current.get("new_items") or []
+            ):
                 source_rules.ensure_items(_manual_adoption_plan(current,chosen,company))
             for raw, selected in zip(current["items"], chosen, strict=False):
                 if raw.get("item_code") == selected.get("item_code"):
                     selected["description"] = raw.get("description")
+            current = dict(current)
+            if override_buyer:
+                current.pop("buyer_basis")
+            if not adopt_amounts:
+                current.pop("amount_basis", None)
             items, adaptation = chosen, current
         else:
             adapted = source
         order, beneficiary, selected_project = _prepare_purchase_order(doc,adapted,company,supplier,currency,schedule_date,
             items,correction_reason,beneficiary_company,project)
+        for index, raw in enumerate(submitted_rows):
+            note = raw.get("intake_note")
+            if note:
+                if not isinstance(note, str) or len(note) > 2000:
+                    frappe.throw(_i18n("采购草稿格式无效"))
+                _write_fields("Purchase Order Item", {"description"}, "Purchase Order")
+                line = order.items[index]
+                line.description = "\n".join(dict.fromkeys(filter(None, (line.description, escape(note.strip())))))
         if adaptation is not None:
             order.transaction_date = source["apply_date"]
+            if adopt_amounts and order.meta.has_field("disable_rounded_total"):
+                order.disable_rounded_total = 1
             _check_automatic_price_writes(order)
-        return _insert_purchase_order(doc,order,source,evidence,correction_reason,beneficiary_company=beneficiary,project=selected_project,adaptation=adaptation)
+        return _insert_purchase_order(doc,order,source,evidence,correction_reason,beneficiary_company=beneficiary,
+            project=selected_project,adaptation=adaptation,automatic=adopt_amounts)
 
 
 def _manual_adoption_plan(plan, selected, company):
@@ -559,11 +700,11 @@ def _manual_adoption_plan(plan, selected, company):
 
 def _adaptation_preview(doc, source, evidence):
     # Old linked snapshots keep their original evidence and confirmation semantics.
-    if doc.get("purchase_order") or not isinstance(source.get("apply_date"),str) or source["apply_date"] < "2026-09-25":
+    if doc.get("purchase_order") or not isinstance(source.get("apply_date"), str) or source["apply_date"] < contract.HISTORICAL_DRAFT_START:
         return None
     if not frappe.db.exists("DocType", source_rules.DOCTYPE):
         return None
-    return source_rules.preview(source,evidence,doc=doc)
+    return source_rules.preview(source,evidence,doc=doc,draft_defaults=True)
 
 
 def _adapted_source(source, plan):
@@ -571,7 +712,7 @@ def _adapted_source(source, plan):
             "schedule_date":plan.get("schedule_date") or source.get("schedule_date"),
             "detail_total_amount":plan.get("total_amount"),"currency":plan.get("currency") or source.get("currency"),
             "purchasing_company":plan.get("company"),"purchasing_company_status":"unique",
-            "supplier":plan.get("supplier"),"supplier_status":"unique"}
+            "supplier":plan.get("supplier"),"supplier_status":"unique","_supplier_adopted":True}
 
 
 def _adaptation_keys(plan):
@@ -581,6 +722,8 @@ def _adaptation_keys(plan):
     rule = plan.get("rule")
     if rule:
         keys.append("dlp-source-rule:" + rule["scope_key"][:40])
+    if plan.get("supplier") == contract.DRAFT_SUPPLIER:
+        keys.append("dlp-source-draft-supplier")
     return tuple(sorted(set(keys)))
 
 
@@ -590,12 +733,14 @@ def _create_adapted_order(doc, source, evidence, plan):
     if plan["blocking_reasons"]:
         return None, "；".join(plan["blocking_reasons"])
     with acquire(_adaptation_keys(plan)):
-        current = source_rules.preview(source,evidence,doc=doc)
+        current = source_rules.preview(source,evidence,doc=doc,draft_defaults=bool(plan.get("draft_defaults")))
         if current["preview_fingerprint"] != plan["preview_fingerprint"]:
             return None, "原单、规则或物料状态已变化，等待下轮重新核对"
         savepoint = "purchase_source_items_" + uuid.uuid4().hex
         frappe.db.savepoint(savepoint)
         try:
+            if current.get("supplier") == contract.DRAFT_SUPPLIER:
+                source_rules.ensure_draft_supplier()
             new_items = source_rules.ensure_items(current)
             prepared, reason = _automatic_order(doc,_adapted_source(source,current))
         except (ValueError,frappe.ValidationError,frappe.PermissionError,frappe.DoesNotExistError) as error:
@@ -610,24 +755,24 @@ def _create_adapted_order(doc, source, evidence, plan):
         return {**result,"created_items":new_items}, ""
 
 
-def _check_automatic_amounts(order, source):
+def _check_automatic_amounts(order, source, *, expected_status=0):
     """Compare native rounding/defaults with every original source row."""
     def equal(doc, field, actual, expected):
         precision = doc.precision(field)
         return precision is not None and expected is not None and frappe.utils.flt(actual,precision) == frappe.utils.flt(expected,precision)
     original = source.get("items") or []
-    if order.docstatus != 0 or order.currency != source.get("currency") or len(order.items) != len(original):
-        frappe.throw("原生采购币种或明细与来源不符，待人工核对")
+    if order.docstatus != expected_status or order.currency != source.get("currency") or len(order.items) != len(original):
+        frappe.throw(_i18n("原生采购币种或明细与来源不符，待人工核对"))
     for row, raw in zip(order.items,original,strict=False):
         if (row.item_code != raw.get("item_code") or row.uom != raw.get("uom")
                 or not equal(row,"qty",row.qty,raw.get("qty")) or not equal(row,"amount",row.amount,raw.get("amount"))
                 or (raw.get("rate") is not None and not equal(row,"rate",row.rate,raw["rate"]))):
-            frappe.throw("原生采购明细精度或金额与来源不符，待人工核对")
+            frappe.throw(_i18n("原生采购明细精度或金额与来源不符，待人工核对"))
     total = source.get("detail_total_amount")
     if any(not equal(order,field,order.get(field),total) for field in ("total","net_total","grand_total")):
-        frappe.throw("原生默认税费、折扣或采购金额与来源不符，待人工核对")
+        frappe.throw(_i18n("原生默认税费、折扣或采购金额与来源不符，待人工核对"))
     if order.get("rounded_total") and not equal(order,"rounded_total",order.rounded_total,total):
-        frappe.throw("原生采购舍入金额与来源不符，待人工核对")
+        frappe.throw(_i18n("原生采购舍入金额与来源不符，待人工核对"))
 
 
 def _check_automatic_price_writes(order):
@@ -651,7 +796,7 @@ def _check_automatic_price_writes(order):
             or frappe.db.get_value("Price List",price_list,"currency",cache=True) != order.currency):
         return  # native insert_item_price returns without writing in these branches
     if settings.update_existing_price_list_rate:
-        frappe.throw("原生价格表启用自动更新，自动草稿需先人工核对；不会覆盖已有物料价格")
+        frappe.throw(_i18n("原生价格表启用自动更新，自动草稿需先人工核对；不会覆盖已有物料价格"))
     for row in order.items:
         item = frappe.get_cached_doc("Item",row.item_code)
         ctx = ItemDetailsCtx({**order.as_dict(),**row.as_dict(),"doctype":order.doctype,
@@ -662,49 +807,54 @@ def _check_automatic_price_writes(order):
         if rate is None and item.variant_of:
             rate = get_price_list_rate_for(ctx,item.variant_of)
         if rate is None:
-            frappe.throw("原生价格表未匹配已有有效价格，自动草稿需先人工核对；不会新建物料价格")
+            frappe.throw(_i18n("原生价格表未匹配已有有效价格，自动草稿需先人工核对；不会新建物料价格"))
 
 
 def _automatic_order(doc, source):
     """All pending decisions happen before native insert; no guessed master data."""
     try:
         if not source.get("eligible"):
-            frappe.throw("采购来源未审批通过、已拒绝或撤销")
+            frappe.throw(_i18n("采购来源未审批通过、已拒绝或撤销"))
         if any(source.get(k,1) != 1 for k in ("instance_count","business_count")):
-            frappe.throw("采购来源身份或审批号不唯一，待人工核对")
+            frappe.throw(_i18n("采购来源身份或审批号不唯一，待人工核对"))
         if source.get("issues"):
             frappe.throw("；".join(source["issues"]))
         company = _confirmed_company(doc)
         if not company:
             company = _role_candidate(source,"purchasing_company","Company")["value"]
         if not company:
-            frappe.throw("采购公司待确认；申请人组织仅为建议，请核对原单明确采购公司")
+            frappe.throw(_i18n("采购公司待确认；申请人组织仅为建议，请核对原单明确采购公司"))
         candidates = [source.get("supplier"), *(r.get("supplier") for r in source.get("items") or [])]
+        if source.get("approval_supplier") and not source.get("_supplier_adopted"):
+            candidates = [source["approval_supplier"].get("value")]
         suppliers = {str(value).strip() for value in candidates if isinstance(value,str) and value.strip()}
         if source.get("supplier_status") == "ambiguous" or len(suppliers) != 1:
-            frappe.throw("供应商缺失或不唯一，请明确选择已有供应商")
+            frappe.throw(_i18n("供应商缺失或不唯一，请明确选择已有供应商"))
         supplier = _role_candidate({"supplier":suppliers.pop(),"supplier_status":"unique"},"supplier","Supplier")["value"]
         if not supplier:
-            frappe.throw("供应商未唯一匹配可访问的已有记录")
+            frappe.throw(_i18n("供应商未唯一匹配可访问的已有记录"))
         if not source.get("currency"):
-            frappe.throw("采购币种缺失或不唯一")
+            frappe.throw(_i18n("采购币种缺失或不唯一"))
         selected = []
         for index, raw in enumerate(source.get("items") or [],1):
             if raw.get("rate_invalid"):
-                frappe.throw(f"第{index}行原单单价无效，待人工核对")
-            qty, amount, rate = (contract.oa.exact_amount(raw.get(key)) for key in ("qty","amount","rate"))
+                frappe.throw(_i18n("第{0}行原单单价无效，待人工核对").format(index))
+            qty, amount = (contract.oa.exact_amount(raw.get(key)) for key in ("qty","amount"))
             if not raw.get("item_code") or not raw.get("uom") or qty is None or Decimal(qty) <= 0 or amount is None or Decimal(amount) < 0:
-                frappe.throw(f"第{index}行物料、单位、正数数量或明确金额待完善")
+                frappe.throw(_i18n("第{0}行物料、单位、正数数量或明确金额待完善").format(index))
             if raw.get("currency") and contract.oa.CURRENCIES.get(contract.oa.normalized(raw["currency"])) != source["currency"]:
-                frappe.throw(f"第{index}行采购币种与来源不符")
+                frappe.throw(_i18n("第{0}行采购币种与来源不符").format(index))
+            rate = contract.purchase_rate(raw.get("rate"))
             if rate is None:
-                rate = str(Decimal(amount)/Decimal(qty))
+                frappe.throw(_i18n("第{0}行原单单价无效，待人工核对").format(index))
             if Decimal(rate) < 0:
-                frappe.throw(f"第{index}行单价无效")
+                frappe.throw(_i18n("第{0}行单价无效").format(index))
             selected.append({"item_code":raw["item_code"],"qty":qty,"uom":raw["uom"],"rate":rate})
         if not selected:
-            frappe.throw("采购明细待完善")
+            frappe.throw(_i18n("采购明细待完善"))
         order, beneficiary, project = _prepare_purchase_order(doc,source,company,supplier,source["currency"],source.get("schedule_date"),selected,automatic=True)
+        if order.meta.has_field("disable_rounded_total"):
+            order.disable_rounded_total = 1  # Keep the OA amount, including cents.
         _check_automatic_price_writes(order)
         # Native defaults/calculation execute on the unsaved document. Insertion
         # and post-insert checks remain outside this pending-only catch.
@@ -725,30 +875,64 @@ def _automatic_order(doc, source):
 
 @frappe.whitelist(methods=["POST"])
 @procurement_entry
-def associate_purchase_order(name, purchase_order, expected_version, correction_reason="", beneficiary_company=None, project=None):
+def associate_purchase_order(name, purchase_order, expected_version, correction_reason="", beneficiary_company=None, project=None, working_revision=None):
     doc = _source(name,write=True)
     if doc.get("purchase_order") and doc.purchase_order != purchase_order:
-        frappe.throw("来源已关联采购订单，请先核对现有关联")
+        frappe.throw(_i18n("来源已关联采购订单，请先核对现有关联"))
+    if _has_other_purchase_order(doc, purchase_order):
+        frappe.throw(_i18n("已有采购订单反向关联，请先核对原订单"))
+    if not doc.get("purchase_order"):
+        _check_working_revision(doc, working_revision)
     source,evidence = _fresh_source(doc)
     _assert_current(source,evidence,expected_version,_recheck_plan(doc,source))
     order = frappe.get_doc("Purchase Order",purchase_order,for_update=True)
     order.check_permission("write"); _native("Company",order.company)
     if order.docstatus == 2 or order.status in ("Closed","Cancelled","On Hold"):
-        frappe.throw("不能关联已取消、关闭或暂停的订单")
+        frappe.throw(_i18n("不能关联已取消、关闭或暂停的订单"))
+    if order.docstatus == 0 or not doc.get("purchase_order"):
+        _validate_approval_company(source, order.company, doc)
     _validate_buyer_company(doc,order.company,correction_reason)
     native_project = order.get("project") or ""
     if project is not None and str(project).strip() != native_project:
-        frappe.throw("请先在已有采购订单核对项目；关联入口不会改写订单项目")
+        frappe.throw(_i18n("请先在已有采购订单核对项目；关联入口不会改写订单项目"))
     selected_beneficiary,selected_project = _select_roles(doc,source,order.company,beneficiary_company,native_project)
+    stored = _json(doc.get(source_rules.ADOPTION_FIELD))
+    if (stored.get("plan") or {}).get("amount_basis") == "detail_sum":
+        adoption = _recheck_detail_order(doc, order, source, evidence, stored, correction_reason)
+    else:
+        adoption = _recheck_legacy_order(doc, order, source, correction_reason)
+    _bind(doc,order,source,evidence,correction_reason,beneficiary_company=selected_beneficiary,project=selected_project,adaptation=adoption)
+    return {"name":order.name,"doctype":"Purchase Order"}
+
+
+def _recheck_legacy_order(doc, order, source, correction_reason):
     try:
         contract.validate_selection(source,order.currency,[{k:r.get(k) for k in ("item_code","qty","uom","rate")} for r in order.items],correction_reason)
     except ValueError as exc:
         frappe.throw(str(exc))
     adoption = _rechecked_adoption(doc,source,correction_reason)
     if adoption is not None and order.docstatus != 0:
-        frappe.throw("已提交订单的来源范围变化，请先按原生流程处理后再核对")
-    _bind(doc,order,source,evidence,correction_reason,beneficiary_company=selected_beneficiary,project=selected_project,adaptation=adoption)
-    return {"name":order.name,"doctype":"Purchase Order"}
+        frappe.throw(_i18n("已提交订单的来源范围变化，请先按原生流程处理后再核对"))
+    return adoption
+
+
+def _recheck_detail_order(doc, order, source, evidence, stored, correction_reason):
+    from .purchase_source_adaptation import scope
+
+    plan = stored["plan"]
+    changed = stored.get("source_version") != source["version"] or plan.get("scope") != scope(source)
+    buyer_basis = plan.get("buyer_basis")
+    if buyer_basis and _current_buyer_for_binding(source, doc, buyer_basis) != order.company:
+        frappe.throw(_i18n("原审批的服务主体与采购公司不一致，请先核对"))
+    if changed:
+        if order.docstatus != 0 or not str(correction_reason or "").strip():
+            frappe.throw(_i18n("原审批明细已变化，请先核对草稿并填写说明"))
+        refreshed = source_rules.preview(source,evidence,doc=doc,draft_defaults=True)
+        if refreshed["blocking_reasons"]:
+            frappe.throw("；".join(refreshed["blocking_reasons"]))
+        plan = {**refreshed, "buyer_basis":buyer_basis, "verify_amounts_on_submit":True}
+    _check_automatic_amounts(order, _adapted_source(source, plan), expected_status=order.docstatus)
+    return plan if changed else None
 
 
 def _rechecked_adoption(doc, source, correction_reason):
@@ -760,7 +944,7 @@ def _rechecked_adoption(doc, source, correction_reason):
     if current == adoption.get("scope"):
         return None
     if not str(correction_reason or "").strip():
-        frappe.throw("原申请组织或采购类型已变化，请填写核对说明")
+        frappe.throw(_i18n("原申请组织或采购类型已变化，请填写核对说明"))
     try:
         scope_key(current)
     except ValueError as error:
@@ -778,19 +962,157 @@ def _recheck_plan(doc, source):
     return {**review,"preview_fingerprint":digest({"adoption":adoption,"scope":review})}
 
 
+def _working_state(doc):
+    return _json(doc.get(source_rules.ADOPTION_FIELD)).get("working") or {}
+
+
+def _check_working_revision(doc, expected):
+    working = _working_state(doc)
+    if not working_visible(working):
+        frappe.throw(_i18n("没有权限填写完整采购字段"), frappe.PermissionError)
+    if (working.get("revision") or "") != (expected or ""):
+        frappe.throw(_i18n("采购草稿已更新，请重新打开后再保存"))
+
+
+def working_visible(working, cache=None):
+    """A source ACL does not grant access to the linked records in manually entered terms."""
+    if not working or frappe.session.user == "Administrator":
+        return True
+    author = working.get("owner") == frappe.session.user
+    data = working["data"]
+    header = data.get("header") or {}
+    company = header.get("company") or working.get("scope_company")
+    if not company and not author:
+        return False
+    refs = {("Company", company), ("Company", working.get("scope_company")), ("Supplier", header.get("supplier")),
+            ("Currency", header.get("currency"))}
+    for raw in data.get("item_edits") or {}:
+        try:
+            _, item, _ = json.loads(raw)
+        except (TypeError, ValueError):
+            if not author:
+                return False
+        else:
+            if isinstance(item, str) and item:
+                refs.add(("Item", item))
+    for line in [*(data.get("items") or []), *(data.get("item_edits") or {}).values()]:
+        refs.update((("Item", line.get("item_code")), ("UOM", line.get("uom"))))
+    cache = {} if cache is None else cache
+    for doctype, name in refs:
+        if not name:
+            continue
+        key = (doctype, name)
+        if key not in cache:
+            try:
+                _native(doctype, name)
+                cache[key] = True
+            except frappe.PermissionError:
+                cache[key] = False
+            except frappe.DoesNotExistError:
+                cache[key] = None  # Proposed identifiers belong to their author until they exist.
+        if cache[key] is False or (cache[key] is None and not author):
+            return False
+    return True
+
+
+def _working_permission():
+    from .purchase_payment_service import can_read_fields
+    header = {"company", "supplier", "currency", "schedule_date", "items"}
+    items = {"item_code", "qty", "uom", "rate", "description"}
+    return bool(frappe.has_permission("Purchase Order", "create")
+        and all(check("Purchase Order", header) and check("Purchase Order Item", items, parenttype="Purchase Order")
+                for check in (can_read_fields, _can_write_fields)))
+
+
+@frappe.whitelist(methods=["POST"])
+@procurement_entry
+def save_purchase_working_draft(name: str, draft: str, expected_revision: str, source_version: str):
+    """Save incomplete procurement input in ERP. This never writes to the original approval or posts a PO."""
+    doc = _source(name, write=True)
+    source = _json(doc.get(SOURCE_FIELD))
+    if doc.get("purchase_order") or _has_other_purchase_order(doc) or not contract.intake_stage(source):
+        frappe.throw(_i18n("当前记录不可暂存，请刷新采购订单"))
+    if source.get("version") != source_version:
+        frappe.throw(_i18n("原审批已更新，请重新打开后再保存"))
+    if not _working_permission():
+        frappe.throw(_i18n("没有权限填写完整采购字段"), frappe.PermissionError)
+    _check_working_revision(doc, expected_revision)
+    try:
+        data = contract.working_order_fields(json.loads(draft))
+    except (TypeError, ValueError) as exc:
+        frappe.throw(str(exc))
+    envelope = _json(doc.get(source_rules.ADOPTION_FIELD))
+    changed = bool(data["header"] or "items" in data or data.get("item_edits"))
+    revision = ""
+    if changed:
+        company = _confirmed_company(doc) or source_rules.purchasing_subject(source) or source_rules.reviewed_subsidiary(source, doc)
+        working = {"data": data, "revision": str(uuid.uuid4()), "owner": frappe.session.user, "scope_company": company}
+        if data["header"].get("company"):
+            _native("Company", data["header"]["company"])
+        if not working_visible(working):
+            frappe.throw(_i18n("没有权限填写完整采购字段"), frappe.PermissionError)
+        envelope["working"] = working
+        revision = working["revision"]
+    elif not envelope.pop("working", None):
+        return {"revision": "", "cleared": True}
+    # Saving the OA document itself would reimport child tables and sync attachments.
+    # This locked write changes only ERP working input, never original source evidence.
+    frappe.db.set_value(DOCTYPE, doc.name, source_rules.ADOPTION_FIELD, json.dumps(envelope, ensure_ascii=False))
+    doc.notify_update()
+    return {"revision": revision, "cleared": not changed}
+
+
+def list_item_access():
+    from .purchase_payment_service import can_read_fields
+    if not can_read_fields(DOCTYPE, {"target_company", CONFIRMED_FIELD, "purchase_order", "approval_status", "apply_date"}):
+        return False, False
+    goods = can_read_fields(DOCTYPE, {"items", "items_json"}) and can_read_fields(
+        "OA Purchase Request Item", {"item_code", "item_name", "specification", "qty", "uom"}, DOCTYPE)
+    processing = can_read_fields(DOCTYPE, {"processors", "processors_json"}) and can_read_fields(
+        "OA Purchase Request Processor", {"processor_name", "processing_materials", "qty"}, DOCTYPE)
+    return goods, processing
+
+
+def _list_source_items(doc, source, access):
+    from .purchase_payment_service import can_read_fields
+    if doc.get("purchase_order") or not contract.intake_stage(source) or _has_other_purchase_order(doc):
+        frappe.throw(_i18n("明细已更新，请刷新列表后查看。"))
+    goods, processing = access
+    items = [{key: row.get(key) for key in ("item_code", "item_name", "specification", "qty", "uom")}
+             for row in (source.get("items") or []) if goods and isinstance(row, dict)]
+    notice = None
+    if processing and source.get("processors"):
+        try:
+            processors = source_rules.processors(source)
+        except ValueError:
+            notice = _i18n("加工明细格式无法读取，请查看原审批。")
+        else:
+            child = "OA Purchase Request Processor"
+            show_unit = not frappe.get_meta(child).has_field("uom") or can_read_fields(child, {"uom"}, DOCTYPE)
+            items.extend({"item_name": row.get("processing_materials"), "specification": row.get("processor_name"),
+                          "qty": row.get("qty"), "uom": row.get("uom") if show_unit else None} for row in processors)
+    return {"header": {"modified": str(doc.modified), "source_version": source.get("version")}, "items": items,
+            "description": source.get("description") if can_read_fields(DOCTYPE, {"description"}) else None, "notice": notice}
+
+
 @frappe.whitelist()
-def get_purchase_source_detail(name, fresh=0):
+def get_purchase_source_detail(name: str, fresh=0, items_only: int = 0):
+    if items_only:
+        access = list_item_access()
+        doc = _source(name, item_access=access)
+        return _list_source_items(doc, _json(doc.get(SOURCE_FIELD)), access)
     doc = _source(name)
     source = _json(doc.get(SOURCE_FIELD)); evidence = _json(doc.get(EVIDENCE_FIELD))
+    working_source_version = source.get("version")
     if frappe.utils.cint(fresh):
         # Explicit re-read only: no synchronization or native-document writes.
         source,evidence=_fresh_source(doc)
     version=_version(source,evidence)
-    adaptation = _adaptation_preview(doc,source,evidence)
+    adaptation = _adaptation_preview(doc,source,evidence) if source.get("eligible") else None
     creation_version = _version(source,evidence,adaptation)
     scope_review = _recheck_plan(doc,source)
     recheck_version = _version(source,evidence,scope_review)
-    source["source_url"] = "https://aflow.dingtalk.com/dingtalk/mobile/homepage.htm?" + urlencode({"procInstId":source["oa_identity"]["process_instance_id"]})
+    source["source_url"] = contract.dingtalk_approval_url(doc.get("process_instance_id"), identity=source.get("oa_identity"))
     from .unified_purchase_service import cashier_evidence_readable
     readable = cashier_evidence_readable()
     finance = frappe.session.user == "Administrator" or bool({"Accounts User","Accounts Manager"} & set(frappe.get_roles()))
@@ -802,19 +1124,30 @@ def get_purchase_source_detail(name, fresh=0):
     reconciled=bool(readable and reconciliation.get("verified") and reconciliation.get("evidence_version")==evidence.get("version"))
     notice="已核对对应 ERP 付款记录；再次付款仍会复查有效状态" if reconciled else "历史付款尚未核对为 ERP 入账；不会自动补记付款"
     roles = _role_projection(doc,source)
+    from .purchase_payment_service import can_read_fields
+    vendor_visible = can_read_fields("Purchase Order", {"supplier"})
+    if not vendor_visible:
+        source = {k:v for k,v in source.items() if k != "approval_supplier"}
+    working = _working_state(doc)
+    writable = doc.has_permission("write") and working_visible(working)
+    can_work = bool(not doc.purchase_order and contract.intake_stage(source) and writable and _working_permission())
     return {"name":doc.name,"version":version,"creation_version":creation_version,
+            "can_save_working":can_work, "working_draft":working.get("data") if can_work else None,
+            "working_revision":working.get("revision", "") if writable else "", "working_source_version":working_source_version,
             "adaptation":adaptation,"adopted_adaptation":_json(doc.get(source_rules.ADOPTION_FIELD)).get("plan") if doc.purchase_order else None,
+            "intake_supplier":(adaptation.get("supplier") if adaptation else source_rules.intake_supplier(source)) if can_work and vendor_visible else None,
+            "payee_organization":purchase_approval_supplier.payee_organization(source.get("payee")) if vendor_visible else None,
             "can_manage_rules":bool(frappe.session.user == "Administrator" or "System Manager" in frappe.get_roles()),
             "scope_review":scope_review,"recheck_version":recheck_version,
             "source":source,"cashier":evidence,"purchase_order":doc.purchase_order,"pending_reason":doc.get(PENDING_FIELD),
-            "target_company":roles["purchasing_company"] or roles["buyer_company_proposal"], **roles,
-            "can_write":doc.has_permission("write"),"can_create":frappe.has_permission("Purchase Order","create"),
+            "target_company":roles["purchasing_company"] or roles["approval_company"] or roles["buyer_company_proposal"], **roles,
+            "can_write":writable,"can_create":frappe.has_permission("Purchase Order","create"),
             "reconciliation_notice":notice if readable else None,
             "can_reconcile":bool(doc.purchase_order and doc.has_permission("write") and readable and finance)}
 
 
 @frappe.whitelist()
-def preview_purchase_source_adaptation(name=None, rule=None, from_date="2026-09-25", to_date=None):
+def preview_purchase_source_adaptation(name=None, rule=None, from_date=contract.HISTORICAL_DRAFT_START, to_date=None):
     """Read current evidence and native master states without a receipt or cache write."""
     from .operating_expenses import _manager
     _manager()
@@ -822,15 +1155,15 @@ def preview_purchase_source_adaptation(name=None, rule=None, from_date="2026-09-
         doc = _source(name)
         source, evidence = _fresh_source(doc)
         try:
-            return source_rules.preview(source,evidence,doc=doc,candidate=frappe.parse_json(rule) if rule else None)
+            return source_rules.preview(source,evidence,doc=doc,candidate=frappe.parse_json(rule) if rule else None,draft_defaults=not rule)
         except ValueError as error:
             frappe.throw(str(error))
     if rule:
-        frappe.throw("请在一张明确的采购申请中预览同类规则")
+        frappe.throw(_i18n("请在一张明确的采购申请中预览同类规则"))
     start = frappe.utils.getdate(from_date)
     end = frappe.utils.getdate(to_date) if to_date else frappe.utils.getdate()
-    if str(start) < "2026-09-25" or str(end) >= "2027-01-01" or end < start:
-        frappe.throw("本次补建范围仅限2026年9月25日起的采购申请")
+    if str(start) < contract.HISTORICAL_DRAFT_START or str(end) >= "2027-01-01" or end < start:
+        frappe.throw(_i18n("本次补建范围仅限2026年7月1日起的采购申请"))
     snapshots, _ = _read_sync_snapshot(datetime.now(UTC).isoformat())
     rows = []
     for source, evidence, _ in snapshots:
@@ -842,12 +1175,12 @@ def preview_purchase_source_adaptation(name=None, rule=None, from_date="2026-09-
                 doc = _source(doc.name)
             else:
                 if not frappe.has_permission(DOCTYPE,"read"):
-                    frappe.throw("没有权限查看采购来源",frappe.PermissionError)
+                    frappe.throw(_i18n("没有权限查看采购来源"),frappe.PermissionError)
                 _source_read_fields()
             bound = doc.get("purchase_order") if doc else None
             if bound:
                 _native("Purchase Order",bound)
-            plan = None if bound else source_rules.preview(source,evidence,doc=doc)
+            plan = None if bound else source_rules.preview(source,evidence,doc=doc,draft_defaults=True)
         except frappe.PermissionError:
             continue
         rows.append({"name":doc.name if doc else None,"source_id":source["source_id"],"business_id":source.get("business_id"),
@@ -864,7 +1197,7 @@ def confirm_purchase_source_rule(name, rule, expected_preview_fingerprint):
     doc = _source(name,write=True)
     source, evidence = _fresh_source(doc)
     if not source.get("eligible") or doc.get("purchase_order"):
-        frappe.throw("仅可为已审批且未生成订单的采购申请确认同类规则")
+        frappe.throw(_i18n("仅可为已审批且未生成订单的采购申请确认同类规则"))
     try:
         return source_rules.confirm_rule(source,evidence,frappe.parse_json(rule),expected_preview_fingerprint,doc=doc)
     except ValueError as error:
@@ -873,18 +1206,19 @@ def confirm_purchase_source_rule(name, rule, expected_preview_fingerprint):
 
 @frappe.whitelist()
 def download_source_attachment(name, attachment_id, version):
-    from .operating_expenses import _finance, _request
+    from .operating_expenses import _finance
+    from .purchase_cashier_http import _request
     _finance(); doc = _source(name)
     from .unified_purchase_service import cashier_evidence_readable
     if not cashier_evidence_readable():
-        frappe.throw("没有权限查看出纳付款证据",frappe.PermissionError)
+        frappe.throw(_i18n("没有权限查看出纳付款证据"),frappe.PermissionError)
     source,evidence = _fresh_source(doc)
     candidates = [a for a in evidence.get("attachments",[]) if a.get("source_id") == attachment_id and a.get("version") == version]
     if len(candidates) != 1:
-        frappe.throw("附件不存在或已变化，请刷新核对")
+        frappe.throw(_i18n("附件不存在或已变化，请刷新核对"))
     file = candidates[0]; path = file.get("url") or ""
     if not re.fullmatch(r"/api/integrations/erp/purchase-expenses/(attachments|payment-vouchers)/[1-9][0-9]{0,18}",path):
-        frappe.throw("附件路径无效，请在钉钉原单核对")
+        frappe.throw(_i18n("附件路径无效，请在钉钉原单核对"))
     frappe.response.update(type="download",filename=frappe.utils.strip_html(file.get("filename") or "附件"),filecontent=_request(path,download=True))
 
 
@@ -894,15 +1228,15 @@ def _cached_doc(source):
         return frappe.get_doc(DOCTYPE,name,for_update=True)
     candidates=frappe.get_all(DOCTYPE,filters={"process_instance_id":source["oa_identity"]["process_instance_id"]},fields=["name"],limit_page_length=2)
     if len(candidates)>1:
-        frappe.throw("本地采购来源实例重复，不能自动选取关联；请管理员核对")
+        frappe.throw(_i18n("本地采购来源实例重复，不能自动选取关联；请管理员核对"))
     name=candidates[0].name if candidates else None
     if name:
         if source.get("instance_count",1) != 1:
-            frappe.throw("旧采购来源企业身份不唯一，不能自动绑定")
+            frappe.throw(_i18n("旧采购来源企业身份不唯一，不能自动绑定"))
         doc = frappe.get_doc(DOCTYPE,name,for_update=True)
         old = _json(doc.get(SOURCE_FIELD))
         if old.get("oa_identity") and old["oa_identity"] != source["oa_identity"]:
-            frappe.throw("旧采购来源身份冲突")
+            frappe.throw(_i18n("旧采购来源身份冲突"))
         return doc
     return None
 
@@ -949,7 +1283,7 @@ def _cache_source(source,evidence,company=None):
 
 def _invalidate_source(source,reason,row=None):
     source=copy.deepcopy(source)
-    source.update(eligible=False,issues=list(dict.fromkeys([*(source.get("issues") or []),reason])))
+    source.update(eligible=False,out_of_scope=True,issues=list(dict.fromkeys([*(source.get("issues") or []),reason])))
     if row:
         source.update(status=row.get("status"),result=row.get("result"),updated_at=str(row.get("updated_at") or ""))
     source.pop("version",None)
@@ -963,7 +1297,7 @@ def _reconcile_cached_sources(connection,until,seen,cashier):
     # Preserve originals and all manual native fields; only invalidate the cache.
     cached=frappe.get_all(DOCTYPE,filters={SOURCE_ID_FIELD:["!=",""]},fields=["name",SOURCE_FIELD],limit_page_length=0)
     if len(cached)>MAX_SOURCE_ROWS:
-        frappe.throw("已接入采购来源超过核对上限，请管理员核对")
+        frappe.throw(_i18n("已接入采购来源超过核对上限，请管理员核对"))
     snapshots = []
     for record in cached:
         old=_json(record.get(SOURCE_FIELD))
@@ -974,15 +1308,16 @@ def _reconcile_cached_sources(connection,until,seen,cashier):
         if len(rows)==1 and contract.in_scope(rows[0],occurrences=occurrences):
             source=_normalize(rows[0],occurrences=occurrences)
             if source["oa_identity"] != old["oa_identity"]:
-                frappe.throw("采购来源身份不符")
+                frappe.throw(_i18n("采购来源身份不符"))
         else:
-            source=_invalidate_source(old,"关联钉钉采购原单不存在或已移出中国/墨西哥2026范围，请先核对",rows[0] if len(rows)==1 else None)
+            source=_invalidate_source(old,contract.SOURCE_OUT_OF_SCOPE,rows[0] if len(rows)==1 else None)
         snapshots.append((source,contract.payment_evidence(source,cashier),None))
     return snapshots
 
 
 def _read_sync_snapshot(until):
-	from .operating_expenses import _oa_connection, _request
+	from .operating_expenses import _oa_connection
+	from .purchase_cashier_http import _request
 
 	snapshots = []
 	count = 0
@@ -1014,10 +1349,10 @@ def _read_sync_snapshot(until):
 			else []
 		)
 		if len(resolutions) != len(applicants):
-			frappe.throw("采购申请人归属数量不符")
+			frappe.throw(_i18n("采购申请人归属数量不符"))
 		for (row, occurrences), applicant, resolution in zip(selected, applicants, resolutions, strict=False):
 			if any(resolution.get(k) != applicant[k] for k in ("user_id", "employee_name")):
-				frappe.throw("采购申请人归属身份不符")
+				frappe.throw(_i18n("采购申请人归属身份不符"))
 			source = _normalize(row, occurrences=occurrences)
 			legal = (
 				oa.COMPANY_BRIDGES.get(resolution.get("assigned_department"))
@@ -1026,7 +1361,7 @@ def _read_sync_snapshot(until):
 			)
 			company = legal if legal in bridge_companies else None
 			if source["source_id"] in seen:
-				frappe.throw("采购来源身份重复，请核对本次快照")
+				frappe.throw(_i18n("采购来源身份重复，请核对本次快照"))
 			snapshots.append((source, contract.payment_evidence(source, cashier), company))
 			count += 1
 			seen.add(source["source_id"])
@@ -1045,16 +1380,16 @@ def _read_sync_snapshot(until):
 			)
 			if doc and doc.get(SOURCE_FIELD):
 				old = _invalidate_source(
-					_json(doc.get(SOURCE_FIELD)), "钉钉采购原单已移出中国/墨西哥2026范围，请先核对", row
+					_json(doc.get(SOURCE_FIELD)), contract.REMOVED_FROM_REGION, row
 				)
 				snapshots.append((old, contract.payment_evidence(old, cashier), None))
 				seen.add(old["source_id"])
 		if cursor is None:
 			snapshots.extend(_reconcile_cached_sources(connection, until, seen, cashier))
 			if len(snapshots) > MAX_SOURCE_ROWS:
-				frappe.throw("采购来源及已接入来源超过本次同步上限")
+				frappe.throw(_i18n("采购来源及已接入来源超过本次同步上限"))
 			return snapshots, count
-	frappe.throw("采购來源超过本次同步上限")
+	frappe.throw(_i18n("采购來源超过本次同步上限"))
 
 
 def _sync_replay(receipt):
@@ -1081,17 +1416,41 @@ def _approval_pending_reason(source):
 
 @frappe.whitelist(methods=["POST"])
 def sync_purchase_sources(request_id=None):
+	return _sync_purchase_sources(request_id)
+
+
+def backfill_purchase_source_drafts(names, request_id):
+	"""Recheck a bounded set of cached approvals with the native sync writer."""
+	if not isinstance(names, list) or not 1 <= len(names) <= 20 or not all(
+		isinstance(name, str) and 0 < len(name) <= 140 for name in names
+	):
+		raise ValueError("Select 1 to 20 cached purchase approvals")
+	return _sync_purchase_sources(request_id, names=sorted(set(names)))
+
+
+def _read_selected_drafts(names, until):
+	cashier = _cashier_snapshot(until)
+	snapshots = []
+	for name in names:
+		doc = _source(name)
+		source, evidence = _fresh_source(doc, until=until, cashier=cashier)
+		if source["eligible"] and source["apply_date"] >= contract.HISTORICAL_DRAFT_START:
+			snapshots.append((source, evidence, None))
+	return snapshots, len(snapshots)
+
+
+def _sync_purchase_sources(request_id, *, names=None):
 	from . import purchase_operation as operation
 	from .operating_expenses import _manager
 
 	_manager()
 	if not frappe.db.exists("DocType", DOCTYPE) or not frappe.get_meta(DOCTYPE).has_field(PENDING_FIELD):
-		frappe.throw("采购来源元数据未安装")
+		frappe.throw(_i18n("采购来源元数据未安装"))
 
 	def write():
 		until = datetime.now(UTC).isoformat()
 		with frappe.cache.lock("purchase-source-sync:" + frappe.local.site, timeout=300):
-			snapshots, count = _read_sync_snapshot(until)
+			snapshots, count = _read_sync_snapshot(until) if names is None else _read_selected_drafts(names, until)
 			result = {
 				"count": count,
 				"until": until,
@@ -1106,15 +1465,23 @@ def sync_purchase_sources(request_id=None):
 			acknowledgements = []
 			for source, evidence, proposal in snapshots:
 				existing = _cached_doc(source)
-				adaptation = _adaptation_preview(existing or frappe._dict(),source,evidence)
-				in_window = source.get("apply_date", "") >= "2026-09-25"
+				if existing and not existing.get("purchase_order") and _has_other_purchase_order(existing):
+					result["pending"] += 1
+					result["outcomes"].append({
+						"name": existing.name, "business_id": source.get("business_id"), "status": "pending",
+						"reason": "已有采购订单反向关联，请先核对原订单",
+					})
+					continue
+				in_window = source.get("apply_date", "") >= contract.HISTORICAL_DRAFT_START
+				manual = bool(existing and _working_state(existing))
+				adaptation = _adaptation_preview(existing or frappe._dict(),source,evidence) if source.get("eligible") and not manual else None
 				plan, reason = (
 					(None, "")
-					if (existing and existing.get("purchase_order")) or adaptation is not None or not in_window
+					if manual or (existing and existing.get("purchase_order")) or adaptation is not None or not in_window or not source.get("eligible")
 					else _automatic_order(existing or frappe._dict(), source)
 				)
 				if not in_window and not (existing and existing.get("purchase_order")):
-					reason = "早于2026年9月25日，不在本次自动补建范围"
+					reason = "早于2026年7月1日，不在本次自动补建范围"
 				name = _cache_source(source, evidence, proposal)
 				doc = _source(name, write=True)
 				if doc.get("purchase_order"):
@@ -1123,6 +1490,9 @@ def sync_purchase_sources(request_id=None):
 				elif not source.get("eligible"):
 					result["invalid"] += 1
 					reason = _approval_pending_reason(source)
+				elif _working_state(doc):
+					result["pending"] += 1
+					reason = "已保存采购草稿"
 				elif adaptation is not None:
 					created, reason = _create_adapted_order(doc,source,evidence,adaptation)
 					if created:
@@ -1167,7 +1537,8 @@ def sync_purchase_sources(request_id=None):
 
 	return operation.run(
 		request_id or str(uuid.uuid4()),
-		{"operation": "sync_purchase_sources", "process_codes": contract.PROCESS_CODES},
+		{"operation": "sync_purchase_sources", "process_codes": contract.PROCESS_CODES,
+		 **({"selected": names} if names is not None else {})},
 		write,
 		_sync_replay,
 		acknowledge_validation=True,
@@ -1188,9 +1559,9 @@ def cashier_payment_reason(evidence,reconciliation=None):
 def _verify_reconciliation(doc,evidence,names):
     from .purchase_payment_service import PI_FIELDS, _invoice_names, _invoice_row, _read
     if not isinstance(names,list) or not names or len(names)>100 or len(set(names))!=len(names) or any(not isinstance(n,str) for n in names):
-        frappe.throw("请明确选择不重复的原生付款单")
+        frappe.throw(_i18n("请明确选择不重复的原生付款单"))
     if evidence.get("payment_evidence_status") != "recorded" or contract.oa.exact_amount(evidence.get("paid_amount")) is None:
-        frappe.throw("出纳付款证据未确认，不能核对为已入账")
+        frappe.throw(_i18n("出纳付款证据未确认，不能核对为已入账"))
     order=_native("Purchase Order",doc.purchase_order)
     invoices=set(_invoice_names("Purchase Order",order.name)); allocated=Decimal(0)
     for name in names:
@@ -1199,7 +1570,7 @@ def _verify_reconciliation(doc,evidence,names):
         _require_fields("Payment Entry Reference",{"reference_doctype","reference_name","allocated_amount"},"Payment Entry")
         if (pe.docstatus!=1 or pe.payment_type!="Pay" or pe.party_type!="Supplier" or pe.party!=order.supplier
             or pe.company!=order.company or pe.paid_from_account_currency!=evidence.get("currency") or pe.paid_to_account_currency!=evidence.get("currency")):
-            frappe.throw("付款单必须为本公司、本供应商、同币种的已提交付款")
+            frappe.throw(_i18n("付款单必须为本公司、本供应商、同币种的已提交付款"))
         matched=Decimal(0)
         for ref in pe.references:
             if ref.reference_doctype=="Purchase Order" and ref.reference_name==order.name:
@@ -1207,13 +1578,13 @@ def _verify_reconciliation(doc,evidence,names):
             elif ref.reference_doctype=="Purchase Invoice" and ref.reference_name in invoices:
                 invoice=_read("Purchase Invoice",ref.reference_name,PI_FIELDS)
                 if invoice.docstatus!=1 or invoice.is_return or _invoice_row(invoice,"Purchase Order",order.name)["shared"]:
-                    frappe.throw("共享、退货或未提交应付不能核对为本订单历史付款")
+                    frappe.throw(_i18n("共享、退货或未提交应付不能核对为本订单历史付款"))
                 matched+=Decimal(str(ref.allocated_amount))
         if matched<=0:
-            frappe.throw("付款单没有明确核销当前采购订单或对应应付")
+            frappe.throw(_i18n("付款单没有明确核销当前采购订单或对应应付"))
         allocated+=matched
     if allocated!=Decimal(evidence["paid_amount"]):
-        frappe.throw("所选付款核销金额与出纳实付不一致，请先核对，不自动补记或分摊")
+        frappe.throw(_i18n("所选付款核销金额与出纳实付不一致，请先核对，不自动补记或分摊"))
     return {"verified":True,"payment_entries":names,"evidence_version":evidence["version"],"amount":str(allocated),"currency":evidence["currency"]}
 
 
@@ -1222,7 +1593,7 @@ def confirm_historical_payments(name,expected_version,payment_entries):
     from .operating_expenses import _finance
     _finance(); doc=_source(name,write=True)
     if not doc.purchase_order:
-        frappe.throw("请先明确关联采购订单")
+        frappe.throw(_i18n("请先明确关联采购订单"))
     source,evidence=_fresh_source(doc)
     _assert_current(source,evidence,expected_version)
     reconciliation=_verify_reconciliation(doc,evidence,frappe.parse_json(payment_entries))
@@ -1241,7 +1612,7 @@ def payment_guard(order):
         return
     doc=_source(name); source,evidence=_fresh_source(doc)
     if not source.get("eligible") or doc.get(BOUND_FIELD) != source["version"]:
-        frappe.throw("采购来源已变化或未通过，请先复核关联")
+        frappe.throw(_i18n("采购来源已变化或未通过，请先复核关联"))
     reconciliation=_json(doc.get(RECONCILIATION_FIELD))
     if reconciliation.get("evidence_version")==evidence.get("version") and reconciliation.get("payment_entries"):
         reconciliation=_verify_reconciliation(doc,evidence,reconciliation["payment_entries"])
@@ -1260,25 +1631,25 @@ def validate_managed_source(doc,method=None):
     # if the raw source is attached later. Native defaults None/0 are equivalent.
     flag_values = (None,"",0,1,"0","1")
     if doc.get("backfill_imported") not in flag_values or frappe.utils.cint(doc.get("backfill_imported")) != frappe.utils.cint(old.get("backfill_imported") if old else 0):
-        frappe.throw("采购来源导入标记仅允许系统设置",frappe.PermissionError)
+        frappe.throw(_i18n("采购来源导入标记仅允许系统设置"),frappe.PermissionError)
     confirmation_changed = doc.get(CONFIRMED_FIELD) not in flag_values or frappe.utils.cint(doc.get(CONFIRMED_FIELD)) != frappe.utils.cint(old.get(CONFIRMED_FIELD) if old else 0)
     confirmation_changed = confirmation_changed or any(
         str(doc.get(field) or "") != str((old.get(field) if old else None) or "")
         for field in (CONFIRMED_BY_FIELD,CONFIRMED_ON_FIELD))
     if confirmation_changed:
-        frappe.throw("采购公司确认信息仅允许办理入口设置",frappe.PermissionError)
+        frappe.throw(_i18n("采购公司确认信息仅允许办理入口设置"),frappe.PermissionError)
     if not doc.get(SOURCE_FIELD) and not (old and old.get(SOURCE_FIELD)):
         return
     protected=(SOURCE_FIELD,EVIDENCE_FIELD,SOURCE_ID_FIELD,BOUND_FIELD,RECONCILIATION_FIELD,PENDING_FIELD,source_rules.ADOPTION_FIELD,"purchase_order","target_company",
                BENEFICIARY_FIELD, PROPOSAL_FIELD, PROJECT_FIELD,
                "approval_status","source_invalid","source_pending","source_stale","process_instance_id","process_code")
     if not old or any(old.get(k) != doc.get(k) for k in protected):
-        frappe.throw("来源及采购关联请使用采购订单列表的核对入口",frappe.PermissionError)
+        frappe.throw(_i18n("来源及采购关联请使用采购订单列表的核对入口"),frappe.PermissionError)
 
 
 def protect_managed_source_identity(doc,method=None,*args,**kwargs):
     if doc.get(SOURCE_ID_FIELD) or doc.get(SOURCE_FIELD):
-        frappe.throw("已接入的采购来源需保留审计身份，不能重命名或删除",frappe.PermissionError)
+        frappe.throw(_i18n("已接入的采购来源需保留审计身份，不能重命名或删除"),frappe.PermissionError)
 
 
 def permission_query_conditions(user=None):
@@ -1309,7 +1680,7 @@ def has_permission(doc,user=None,ptype=None):
 @frappe.whitelist(methods=["POST"])
 def legacy_create_purchase_order(docname,supplier_name=None,**kwargs):
     # Preserve old public URL but close its unsafe guessed-company/qty1 bypass.
-    frappe.throw("请在采购订单列表点击“完善/关联”，明确公司、物料、单位和数量后生成草稿")
+    frappe.throw(_i18n("请在采购订单列表点击“完善/关联”，明确公司、物料、单位和数量后生成草稿"))
 
 
 def validate_managed_order(order,method=None):
@@ -1323,25 +1694,65 @@ def validate_managed_order(order,method=None):
         return
     managed=any(frappe.db.get_value(DOCTYPE,name,SOURCE_ID_FIELD) for name in {before,after} if name)
     if managed and (before != after or (old and old.company != order.company)):
-        frappe.throw("采购来源关联及公司请使用采购订单列表的核对入口",frappe.PermissionError)
+        frappe.throw(_i18n("采购来源关联及公司请使用采购订单列表的核对入口"),frappe.PermissionError)
 
 
 def validate_source_before_submit(order,method=None):
-    if order.get("supplier") == source_rules.TEMP_SETTLEMENT_SUPPLIER:
-        frappe.throw("临时结算供应商待核对，请更换为实际结算供应商后再提交采购订单")
-    name=order.get("custom_oa_purchase_expense")
-    if not name or not frappe.get_meta(DOCTYPE).has_field(SOURCE_FIELD) or not frappe.db.get_value(DOCTYPE,name,SOURCE_FIELD):
+    if order.get("supplier") in contract.PENDING_SUPPLIERS:
+        frappe.throw(_i18n("临时结算供应商待核对，请更换为实际结算供应商后再提交采购订单"))
+    if not frappe.db.exists("DocType", DOCTYPE) or not frappe.get_meta(DOCTYPE).has_field(SOURCE_FIELD):
+        return
+    name = order.get("custom_oa_purchase_expense")
+    reverse = frappe.get_all(DOCTYPE, filters={"purchase_order": order.get("name"), SOURCE_ID_FIELD: ["is", "set"]},
+                             pluck="name", limit_page_length=2) if order.get("name") else []
+    if len(reverse) > 1 or (reverse and name and reverse[0] != name):
+        frappe.throw(_i18n("采购订单与钉钉审批的关联不一致，请先核对"))
+    name = name or (reverse[0] if reverse else None)
+    if not name or not frappe.db.get_value(DOCTYPE, name, SOURCE_FIELD):
         return
     doc=_source(name); source,_=_fresh_source(doc)
+    _validate_approval_company(source, order.company, doc)
     if not source.get("eligible") or doc.get(BOUND_FIELD)!=source["version"]:
-        frappe.throw("采购来源已变化或未审批通过，请先复核关联后再提交")
+        frappe.throw(_i18n("采购来源已变化或未审批通过，请先复核关联后再提交"))
     if doc.target_company != order.company:
-        frappe.throw("采购订单公司与已核对来源不符")
+        frappe.throw(_i18n("采购订单公司与已核对来源不符"))
     adoption = _json(doc.get(source_rules.ADOPTION_FIELD))
     if adoption.get("plan"):
         from .purchase_source_adaptation import scope
         if scope(source) != adoption["plan"].get("scope"):
-            frappe.throw("原申请组织或采购类型已变化，请先复核来源关联")
+            frappe.throw(_i18n("原申请组织或采购类型已变化，请先复核来源关联"))
+        buyer_basis = adoption["plan"].get("buyer_basis")
+        if buyer_basis and _current_buyer_for_binding(source, doc, buyer_basis) != order.company:
+            frappe.throw(_i18n("原审批的服务主体与采购公司不一致，请先核对"))
+        if adoption["plan"].get("amount_basis") in ("detail_sum", "zero_price_draft") and adoption.get("source_version") != source["version"]:
+            frappe.throw(_i18n("原审批明细已变化，请先复核关联后再提交"))
+        if adoption["plan"].get("verify_amounts_on_submit"):
+            _check_automatic_amounts(order, _adapted_source(source, adoption["plan"]), expected_status=1)
+
+
+def _current_buyer_for_binding(source, doc, basis):
+    explicit = source.get("purchasing_company_status") in ("unique", "ambiguous")
+    if basis == "reviewed_subsidiary" and not source.get(contract.PURCHASING_SUBJECT_FIELD):
+        if not explicit:
+            return source_rules.reviewed_subsidiary(source, doc)
+    elif basis != "approval_subject" or not explicit:
+        return source_rules.purchasing_subject(source)
+    return _role_candidate(source, "purchasing_company", "Company")["value"]
+
+
+def validate_draft_supplier_before_submit(doc, method=None):
+    parties = (doc.get("accounts") or []) if doc.doctype == "Journal Entry" else [doc]
+    if any(
+        (row.get("party") if row.get("party_type") == "Supplier" else row.get("supplier")) == contract.DRAFT_SUPPLIER
+        for row in parties
+    ):
+        frappe.throw(_i18n("临时结算供应商待核对，请更换为实际结算供应商后再提交"))
+
+
+def protect_draft_supplier(doc, method=None, *args, **kwargs):
+    merge_target = args[1] if method == "before_rename" and len(args) >= 2 else None
+    if doc.name == contract.DRAFT_SUPPLIER or merge_target == contract.DRAFT_SUPPLIER:
+        frappe.throw(_i18n("不能删除、重命名或合并采购草稿占位供应商"), frappe.PermissionError)
 
 
 def scheduled_sync():

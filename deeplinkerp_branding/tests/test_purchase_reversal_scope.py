@@ -4,6 +4,7 @@ import importlib.util
 import sys
 import unittest
 from dataclasses import FrozenInstanceError
+from pkgutil import resolve_name
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -615,6 +616,45 @@ class ReversalScopeTests(unittest.TestCase):
 		with self.assertRaises(frappe.PermissionError):
 			self.scope.collect_document_scope(root)
 
+	def test_retired_warehouse_history_collects_real_ledgers_but_new_document_stays_blocked(self):
+		root = self.add(document("Purchase Receipt", "PR", items=[item("R")]))
+		self.sle(root, root.items[0])
+		self.docs["Warehouse", "W1"] = document("Warehouse", "W1", is_group=0, disabled=1)
+		task = document("Repost Item Valuation", "RIV", item_code="A", warehouse="W1")
+
+		def locked_rows(*args, **kwargs):
+			self.assertTrue(kwargs.pop("for_update", False))
+			return self.rows(*args, **kwargs)
+
+		with patch.object(frappe.db, "get_values", side_effect=locked_rows):
+			with self.assertRaises(frappe.ValidationError):
+				self.scope.collect_repost_pair_scope(task)
+			result = self.scope.collect_repost_pair_scope(task, allow_disabled_warehouses=True)
+		self.assertEqual(result.company, "C")
+		self.assertEqual(result.pairs, (self.scope.StockPair("A", "W1"),))
+		self.assertEqual(result.sles, (self.sles[0].name,))
+		self.assertEqual(self.docs["Warehouse", "W1"].disabled, 1)
+		with self.assertRaises(frappe.ValidationError):
+			self.scope.collect_document_scope(root)
+
+	def test_historical_repost_scope_still_rejects_cross_company_and_group_warehouse(self):
+		root = self.add(document("Purchase Receipt", "PR", items=[item("R")]))
+		self.sle(root, root.items[0])
+		task = document("Repost Item Valuation", "RIV", item_code="A", warehouse="W1")
+
+		def locked_rows(*args, **kwargs):
+			kwargs.pop("for_update", None)
+			return self.rows(*args, **kwargs)
+
+		for values in ({"company": "OTHER"}, {"is_group": 1}):
+			with self.subTest(values=values):
+				self.docs["Warehouse", "W1"] = document(
+					"Warehouse", "W1", **({"disabled": 1, "is_group": 0} | values)
+				)
+				with patch.object(frappe.db, "get_values", side_effect=locked_rows):
+					with self.assertRaises(frappe.ValidationError):
+						self.scope.collect_repost_pair_scope(task, allow_disabled_warehouses=True)
+
 	def test_actual_from_rejected_and_old_subcontract_pairs_are_in_footprint(self):
 		root = self.add(
 			document(
@@ -810,6 +850,32 @@ class ReversalScopeTests(unittest.TestCase):
 			with self.assertRaises(frappe.PermissionError):
 				self.scope.collect_document_scope(doc)
 			classify.assert_not_called()
+
+	def test_material_issue_print_controller_preserves_stock_write_boundary(self):
+		from deeplinkerp_branding import hooks
+		from deeplinkerp_branding.services.purchase_repost_boundary import NativeRangeBoundary
+		from deeplinkerp_branding.services.stock_entry_print import StockIssuePrint
+		from erpnext.stock.doctype.stock_entry.stock_entry import StockEntry
+		from frappe.model.base_document import _get_extended_class
+
+		self.patches[0].stop()
+		registered = list(hooks.extend_doctype_class["Stock Entry"])
+		registry = {"extend_doctype_class": {"Stock Entry": registered}}
+		with (
+			patch.object(frappe, "get_attr", side_effect=resolve_name),
+			patch.object(frappe, "get_hooks", side_effect=registry.get),
+		):
+			controller = _get_extended_class(StockEntry, "Stock Entry")
+			doc = object.__new__(controller)
+			doc.doctype, doc.purpose = "Stock Entry", "Material Issue"
+			with patch("frappe.model.base_document.get_controller", return_value=controller):
+				self.scope._canonical(doc)
+				self.assertIs(controller.before_print, StockIssuePrint.before_print)
+				self.assertIs(controller.insert, NativeRangeBoundary.insert)
+				self.assertIs(controller._save, NativeRangeBoundary._save)
+				registered.append("other_app.UnknownStockExtension")
+				with self.assertRaisesRegex(frappe.ValidationError, "未核查的原生控制器扩展"):
+					self.scope._canonical(doc)
 
 	def test_unknown_cached_controller_subclass_without_vetted_hooks_refuses(self):
 		self.patches[0].stop()

@@ -1,0 +1,20 @@
+{
+ "doctype": "Page",
+ "name": "china-cash-journal",
+ "page_name": "china-cash-journal",
+ "module": "Deeplinkerp Branding",
+ "modified": "2026-12-01 19:04:00.000000",
+ "title": "CN Cash Journal Entry",
+ "standard": "Yes",
+ "roles": [
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "Accounts Manager"
+  },
+  {
+   "role": "Accounts User"
+  }
+ ]
+}

@@ -3,9 +3,7 @@ name: CI
 on:
   push:
     branches:
-      - deeplinkerp_branding
       - main
-      - codex/crm-outbound-release
   pull_request:
 
 concurrency:
@@ -73,7 +71,7 @@ jobs:
       - name: Check navigation and purchase order extensions
         run: |
           node --test tests/*.test.js
-          for module in tests.test_interface_mode tests.test_boot_branding tests.test_interface_mode_metadata tests.test_purchase_order_assets tests.test_unified_purchase_release tests.test_joint_release_guards tests.test_host_maintenance_nginx tests.test_host_maintenance_control tests.test_historical_oa_company tests.test_procurement_navigation tests.test_procurement_release_metadata tests.test_operating_expense_contract tests.test_operating_expense_navigation tests.test_operating_expense_assets tests.test_operating_oa_source tests.test_purchase_source_contract tests.test_purchase_source_adaptation tests.test_dedicated_source_sync_host tests.test_compact_sales_service; do
+          for module in tests.test_interface_mode tests.test_boot_branding tests.test_interface_mode_metadata tests.test_purchase_order_assets tests.test_unified_purchase_release tests.test_joint_release_guards tests.test_host_maintenance_nginx tests.test_host_maintenance_control tests.test_historical_oa_company tests.test_procurement_navigation tests.test_procurement_release_metadata tests.test_operating_expense_contract tests.test_operating_expense_navigation tests.test_operating_expense_assets tests.test_operating_oa_source tests.test_operating_oa_only tests.test_purchase_source_contract tests.test_purchase_source_adaptation tests.test_dedicated_source_sync_host tests.test_compact_sales_service; do
             python -m unittest -v "$module" || exit 1
           done
           bash -n deploy/production/deploy_unified_purchase.sh
@@ -115,7 +113,7 @@ jobs:
           bench get-app --branch "$ERPNEXT_RELEASE" erpnext https://github.com/frappe/erpnext
           # Exercise the real optional approval helpers without installing their schema.
           costing_source="$RUNNER_TEMP/overseas_costing"
-          git clone --depth 1 --no-checkout --branch overseas_costing https://github.com/yueweiit/DeepLinkERP "$costing_source"
+          git clone --depth 1 --no-checkout --branch main https://github.com/yueweiit/deeplinkerp-overseas_costing.git "$costing_source"
           git -C "$costing_source" fetch --depth 1 origin "$OVERSEAS_COSTING_COMMIT"
           git -C "$costing_source" checkout --detach "$OVERSEAS_COSTING_COMMIT"
           bench get-app --skip-assets overseas_costing "$costing_source"
@@ -137,6 +135,7 @@ jobs:
           ./env/bin/python -c 'import frappe, erpnext; from deeplinkerp_branding.services.purchase_native_repost import install; from overseas_costing.scripts.import_oa_logistics import COMPLETED_APPROVAL_STATUSES, resolve_approval_decision; install(); print("Supported native runtime:", frappe.__version__, erpnext.__version__)'
           ./env/bin/python -m pytest -q "$GITHUB_WORKSPACE/deeplinkerp_branding/tests"
           bench --site test_site set-config allow_tests true
+          bench --site test_site set-config lang zh
           bench --site test_site run-tests --app deeplinkerp_branding
         env:
           TYPE: server
