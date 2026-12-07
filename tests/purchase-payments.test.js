@@ -3,7 +3,7 @@ const engine=require('../deeplinkerp_branding/public/js/compact_list.js');
 const fs=require('node:fs');const vm=require('node:vm');const path=require('node:path');
 function financePageConfiguration(file,route){
  let config;const page={main:{append(){}},set_secondary_action(){}};
- const host={DeepLinkERPCompactList:{...engine,create:value=>{if(value.pageRoute)config=value;return engine.create(value);}},frappe:{pages:{[route]:{}},ui:{make_app_page:()=>page},model:{with_doctype:()=>new Promise(()=>{})}},DeepLinkERPPurchasePayments:{}};
+ const host={DeepLinkERPCompactList:{...engine,create:value=>{if(value.pageRoute)config=value;return engine.create(value);}},frappe:{pages:{[route]:{}},ui:{make_app_page:()=>page},model:{with_doctype:()=>new Promise(()=>{})}},DeepLinkERPPurchasePayments:{},DeepLinkERPMaterialList:require('../deeplinkerp_branding/public/js/purchase_material_list.js')};
  vm.runInNewContext(fs.readFileSync(path.join(__dirname,file),'utf8'),{globalThis:host});
  if(route==='purchase-payment-records')host.DeepLinkERPPurchasePayments.recordsPage({});else host.frappe.pages[route].on_page_load({});
  return config;
@@ -38,7 +38,7 @@ test('payment record main view keeps compact bank payment columns and existing r
 test('payable main amounts use authoritative account currency totals and paid balance with full filtered summary',()=>{
  const config=financePageConfiguration('../deeplinkerp_branding/deeplinkerp_branding/page/purchase_payables/purchase_payables.js','purchase-payables');
  assert.equal(config.purchaseChrome,true);
- for(const field of ['total','settled','outstanding'])assert.ok(config.provider.defaultColumns.includes(field));
+ for(const field of ['materials','grand_total','outstanding'])assert.ok(config.provider.defaultColumns.includes(field));
  const doc={grand_total:100,invoice_currency:'USD',total:600,settled:450,outstanding:150,currency:'CNY'};
  assert.equal(config.provider.renderValue('total',doc),'600.00 CNY');assert.equal(config.provider.renderValue('settled',doc),'450.00 CNY');
  assert.match(config.provider.summary({providerPayload:{totals:[{currency:'CNY',total:1200,settled:900,outstanding:300}]}}),/1,200\.00 CNY/);
@@ -52,7 +52,7 @@ test('both finance pages upgrade v4 defaults once and keep density and subsequen
   const config=financePageConfiguration(file,route),grid=engine.create(config),allowed=new Set(config.columns.map(col=>col.fieldname));
   const previous={density:'standard',columns:['name','company'],version:3};
   const next=grid.normalizePreferences(previous,allowed,config.provider.columns);
-  assert.equal(config.backupMigratedPreferences,true);assert.equal(next.version,4);assert.equal(next.density,'standard');assert.deepEqual(next.columns,Array.from(config.provider.defaultColumns));
+  assert.equal(config.backupMigratedPreferences,true);assert.equal(next.version,config.provider.preferenceVersion || 4);assert.equal(next.density,'standard');assert.deepEqual(next.columns,Array.from(config.provider.defaultColumns));
   assert.deepEqual(grid.normalizePreferences({...next,columns:['name','company']},allowed,config.provider.columns).columns,['name','company']);
  }
 });

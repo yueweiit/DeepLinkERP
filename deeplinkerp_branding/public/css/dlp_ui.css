@@ -21,11 +21,14 @@
 .dlp-sales-state { display: inline-block; font-size: 12px; padding: 3px 6px; background: var(--subtle-fg); border-radius: 4px; white-space: normal; }
 .dlp-sales-state:is(.dlp-sales-tone-info, .dlp-sales-tone-warning, .dlp-sales-tone-success, .dlp-sales-tone-danger, .dlp-sales-tone-muted, .dlp-sales-financial-pending, .dlp-sales-financial-approved, .dlp-sales-financial-rejected, .dlp-sales-financial-unknown) { font-weight: 600; border: 1px solid var(--dlp-tone-bd); color: var(--dlp-tone-fg); background: var(--dlp-tone-bg); }
 .dlp-sales-state:is(.dlp-sales-tone-info, .dlp-sales-tone-warning, .dlp-sales-tone-success, .dlp-sales-tone-danger, .dlp-sales-tone-muted) { white-space: nowrap; }
-.dlp-sales-tone-info { --dlp-tone-fg: var(--dlp-tone-info-fg); --dlp-tone-bg: var(--dlp-tone-info-bg); --dlp-tone-bd: var(--dlp-tone-info-bd); }
-:is(.dlp-sales-tone-warning, .dlp-sales-financial-pending) { --dlp-tone-fg: var(--dlp-tone-warning-fg); --dlp-tone-bg: var(--dlp-tone-warning-bg); --dlp-tone-bd: var(--dlp-tone-warning-bd); }
-:is(.dlp-sales-tone-success, .dlp-sales-financial-approved) { --dlp-tone-fg: var(--dlp-tone-success-fg); --dlp-tone-bg: var(--dlp-tone-success-bg); --dlp-tone-bd: var(--dlp-tone-success-bd); }
-:is(.dlp-sales-tone-danger, .dlp-sales-financial-rejected) { --dlp-tone-fg: var(--dlp-tone-danger-fg); --dlp-tone-bg: var(--dlp-tone-danger-bg); --dlp-tone-bd: var(--dlp-tone-danger-bd); }
-:is(.dlp-sales-tone-muted, .dlp-sales-financial-unknown) { --dlp-tone-fg: var(--dlp-tone-muted-fg); --dlp-tone-bg: var(--dlp-tone-muted-bg); --dlp-tone-bd: var(--dlp-tone-muted-bd); }
+:is(.dlp-sales-tone-info, .dlp-tone-info) { --dlp-tone-fg: var(--dlp-tone-info-fg); --dlp-tone-bg: var(--dlp-tone-info-bg); --dlp-tone-bd: var(--dlp-tone-info-bd); }
+:is(.dlp-sales-tone-warning, .dlp-tone-warning, .dlp-sales-financial-pending) { --dlp-tone-fg: var(--dlp-tone-warning-fg); --dlp-tone-bg: var(--dlp-tone-warning-bg); --dlp-tone-bd: var(--dlp-tone-warning-bd); }
+:is(.dlp-sales-tone-success, .dlp-tone-success, .dlp-sales-financial-approved) { --dlp-tone-fg: var(--dlp-tone-success-fg); --dlp-tone-bg: var(--dlp-tone-success-bg); --dlp-tone-bd: var(--dlp-tone-success-bd); }
+:is(.dlp-sales-tone-danger, .dlp-tone-danger, .dlp-sales-financial-rejected) { --dlp-tone-fg: var(--dlp-tone-danger-fg); --dlp-tone-bg: var(--dlp-tone-danger-bg); --dlp-tone-bd: var(--dlp-tone-danger-bd); }
+:is(.dlp-sales-tone-muted, .dlp-tone-muted, .dlp-sales-financial-unknown) { --dlp-tone-fg: var(--dlp-tone-muted-fg); --dlp-tone-bg: var(--dlp-tone-muted-bg); --dlp-tone-bd: var(--dlp-tone-muted-bd); }
+
+/* Compact status chip for any surface: .dlp-chip with one .dlp-tone-*. */
+.dlp-chip { display: inline-flex; align-items: center; flex: 0 0 auto; height: 20px; padding: 0 6px; border: 1px solid var(--dlp-tone-bd, var(--border-color)); border-radius: 4px; background: var(--dlp-tone-bg, var(--subtle-fg)); color: var(--dlp-tone-fg, var(--text-muted)); font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* Navigation tabs switch between documents or business scopes; they match the native form tabs. */
 :is(.dlp-procurement-tabs, .dlp-mr-kinds, .dlp-operating-tabs) { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0 20px; margin: 4px 0 10px; padding: 0; border-bottom: 1px solid var(--border-color); }
