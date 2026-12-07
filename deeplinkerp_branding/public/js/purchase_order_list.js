@@ -1,9 +1,10 @@
 (function (root) {
  const engine = typeof module === "object" && module.exports ? require("./compact_list.js") : root.DeepLinkERPCompactList;
  const unified = typeof module === "object" && module.exports ? require("./unified_purchase_list.js") : root.DeepLinkERPUnifiedPurchase;
+ const materials = typeof module === "object" && module.exports ? require("./purchase_material_list.js") : root.DeepLinkERPMaterialList;
  const COLUMNS = [
   ["transaction_date", "订单日期", 96], ["name", "采购订单号", 166], ["oa_number", "钉钉审批号", 186], ["supplier_name", "供应商名称", 150], ["status", "订单状态", 104],
-  ["order_items", "采购内容", 180], ["oa_warning", "待核对事项", 154],
+  ["order_items", "采购内容", 260], ["oa_warning", "待核对事项", 154],
   ["schedule_date", "需求日期", 96], ["company", "公司", 90], ["currency", "币种", 56], ["grand_total", "订单金额", 140],
   ["advance_paid", "已预付", 140], ["advance_payment_status", "预付款状态", 94], ["order_settled", "已付 / 核销", 140], ["order_unpaid", "订单未付", 140],
   ["per_received", "已收货%", 70], ["per_billed", "应付进度", 96], ["project", "项目", 96], ["owner", "创建人", 86], ["receipt_action", "操作", 84],
@@ -117,14 +118,13 @@
   const source=doc.row_type==='oa_request',detail=source?c.detailCache?.get(detailKey(doc)):doc.order_progress;
   if(!detail)return `<span role="status">${esc(c.translate('正在读取采购明细…'))}</span>`;
   if(detail.error)return `<span role="alert">${esc(c.translate('明细读取失败，请重试。'))}</span>`;
-  const definitions=source?[['item_code','物料编码'],['item_name','物料名称'],['specification','规格 / 说明'],['qty','数量'],['uom','单位']]:
-   [['item_code','物料编码'],['item_name','物料名称'],['warehouse','仓库'],['qty','数量'],['uom','单位'],['rate','单价'],['amount','金额'],['received_qty','已收数量']].filter(([key])=>detail.item_fields?.includes(key));
-  const items=source?detail.items:(detail.item_fields?.includes('name')?detail.items?.filter(item=>item.name):[]);
-  const notice=source && detail.notice?' <span role="status">'+esc(detail.notice)+'</span>':'';
-  if(!items?.length)return esc((source && detail.description) || c.translate('暂无可读物料明细'))+notice;
+  if(!source)return materials.table('order',materials.orderLines(detail,doc.docstatus===1),engine);
+  const definitions=[['item_code','物料编码'],['item_name','物料名称'],['specification','规格 / 说明'],['qty','数量'],['uom','单位']];
+  const items=detail.items;
+  const notice=detail.notice?' <span role="status">'+esc(detail.notice)+'</span>':'';
+  if(!items?.length)return esc(detail.description || c.translate('暂无可读物料明细'))+notice;
   return engine.detailTable({columns:definitions,items,escape:esc,translate:c.translate,wrapperClass:'dlp-purchase-detail-scroll',tableClass:'dlp-purchase-detail-table',
-   columnClass:field=>['qty','rate','amount','received_qty'].includes(field)?'dlp-po-number':'',
-   format:(field,item)=>source?esc(item[field]===0?0:item[field] || '—'):['qty','rate','amount','received_qty'].includes(field)?numeric(item[field]):esc(item[field] ?? '—')})+notice;
+   columnClass:field=>field==='qty'?'dlp-po-number':'',format:(field,item)=>esc(item[field]===0?0:item[field] || '—')})+notice;
  }
  function row(c,doc) {
   const cols=columns(c),key=detailKey(doc),expanded=c.expandedDetails?.has(key),native=doc.row_type==='purchase_order' && !isOA(c);
@@ -135,7 +135,9 @@
    let value=orderValue(c,doc,col.fieldname);
    if(col===controlField){
     const main=col.fieldname==='order_items';
-    value=`<span class="dlp-po-content-cell">${arrow}${main?openContent(doc,value):value+openContent(doc,'')}</span>`;
+    value=main && doc.row_type==='purchase_order'
+     ?materials.summary('order',{lines:materials.orderLines(doc.order_progress,doc.docstatus===1)},{key,expanded,expandable:canExpand(c,doc),content:openContent(doc,value)})
+     :`<span class="dlp-po-content-cell">${arrow}${main?openContent(doc,value):value+openContent(doc,'')}</span>`;
    }
    return cell('td',col.fieldname,value,1,col,` title="${esc(typeof doc[col.fieldname]==='object'?'':doc[col.fieldname] ?? '')}"`);
   });

@@ -9,6 +9,7 @@
 		["bill_no", "供应商发票号", 145],
 		["due_date", "到期日", 110],
 		["supplier", "供应商", 160],
+		["materials", "应付物料", 260],
 		["company", "公司", 150],
 		["grand_total", "应付原币金额", 160],
 		["total", "应付金额", 150],
@@ -32,6 +33,9 @@
 						maximumFractionDigits: 2,
 					})
 			  )} ${esc(currency || "")}`;
+	const materials = root.DeepLinkERPMaterialList,
+		lines = materials.store("Purchase Invoice"),
+		link = (type, name) => root.DeepLinkERPPurchaseWorkflow.link(type, name);
 	const api = (root.DeepLinkERPPurchasePayables = { controller: null });
 	root.frappe.pages[route].on_page_load = (wrapper) => {
 		const page = root.frappe.ui.make_app_page({
@@ -41,12 +45,15 @@
 		});
 		const actions = root.DeepLinkERPPurchasePayments;
 		const previous = ['name','supplier','posting_date','company','total','settled','outstanding','status','action'];
+		const v5Default = ['name','bill_no','supplier','receipts','orders','due_date','grand_total','outstanding','status','action'];
+		const withMaterials = list => list.includes('materials') ? list : [...list.slice(0, list.indexOf('supplier') + 1 || 1), 'materials', ...list.slice(list.indexOf('supplier') + 1 || 1)];
+		let controller;
 		const provider = {
 			columns,
-			defaultColumns: ['name','bill_no','supplier','receipts','orders','due_date','grand_total','outstanding','status','action'],
-			preferenceVersion:5,
-			migratePreferences:value=>!value?.columns?.length || value.version<4 || value.version===4 && value.columns.join()===previous.join()
-				? {...value,columns:provider.defaultColumns} : value,
+			defaultColumns: ['name','supplier','materials','posting_date','grand_total','outstanding','status','receipts','orders','due_date','bill_no','action'],
+			preferenceVersion:6,
+			migratePreferences:value=>!value?.columns?.length || value.version<4 || value.version===4 && value.columns.join()===previous.join() || value.version<6 && value.columns.join()===v5Default.join()
+				? {...value,columns:provider.defaultColumns} : value.version<6 ? {...value,columns:withMaterials(value.columns)} : value,
 			freezeUntil: "supplier",
 			sortFields: ['posting_date','name','supplier','company','due_date','grand_total','status'],
 			summary: c => translateText("应付账户币种汇总：{0}", [(c.providerPayload?.totals || []).map(row=>translateText("应付 {0} · 已付 / 核销 {1} · 未付 {2}", [money(row.total,row.currency), money(row.settled,row.currency), money(row.outstanding,row.currency)])).join(' ｜ ') || '—']),
@@ -63,8 +70,12 @@
 				exporter.downloadWorkbook(c.root,await exporter.fetchNativeWorkbook(c.root,args,'deeplinkerp_branding.services.purchase_payment_service.get_purchase_payables'),'采购应付');
 			},
 			renderValue: (field, doc) => {
-				if (field === "name")
-					return actions.nativeAction("Purchase Invoice", doc.name, doc.name);
+				if (field === "name") return link("Purchase Invoice", doc.name);
+				if (field === "materials")
+					return materials.summary("invoice", lines.get(doc), {
+						key: doc.name,
+						expanded: controller?.expandedDetails?.has(doc.name),
+					});
 				if (field === "grand_total") return money(doc.grand_total, doc.invoice_currency);
 				if (field === 'total') return money(doc.total,doc.currency);
 				if (field === 'settled') return money(doc.settled,doc.currency);
@@ -88,15 +99,9 @@
 							: ""
 					}</div>`;
 				if (field === "orders" || field === "receipts")
-					return doc[field]
-						.map((name) =>
-							actions.nativeAction(
-								field === "orders" ? "Purchase Order" : "Purchase Receipt",
-								name,
-								name
-							)
-						)
-						.join(" ");
+					return (doc[field] || [])
+						.map((name) => link(field === "orders" ? "Purchase Order" : "Purchase Receipt", name))
+						.join(" · ") || "—";
 				if (field === "action")
 					return `${actions.nativeAction("Purchase Invoice", doc.name, translateText("查看应付单"))}${
 						doc.can_pay
@@ -133,6 +138,29 @@
 			mainFilterFields: ['search','company','from_date','to_date'],
 			pageRoute: route,
 			dismissInitialOnboarding: true,
+			onMount: (c) => {
+				controller = c;
+				root.DeepLinkERPCompactList.mountRowDetails(c, {
+					rows: () => c.providerRows,
+					load: (doc) => lines.load(c.root.frappe, doc),
+					expandLabel: "展开物料",
+					active: () => (c.root.frappe.get_route?.() || [])[0] === route,
+				});
+			},
+			afterRender: (c) =>
+				lines.prefetch(c.root.frappe, c.providerRows).then((changed) => {
+					if (changed && (c.root.frappe.get_route?.() || [])[0] === route) c.list.render_list();
+				}),
+			rowExtra: (c, doc) => {
+				if (!c.expandedDetails?.has(doc.name)) return "";
+				const detail = c.detailCache.get(doc.name);
+				const contents = detail?.error
+					? esc(detail.error)
+					: detail
+					? materials.table("invoice", detail.lines)
+					: esc(t("正在读取物料明细…"));
+				return `<div class="dlp-purchase-expanded" role="region" aria-label="${esc(t("应付物料明细"))}">${contents}</div>`;
+			},
 			routeClass: "dlp-purchase-payable-grid-active",
 			columns,
 			provider,
@@ -142,6 +170,7 @@
 				total: 'grand_total', settled: 'outstanding_amount', outstanding: 'outstanding_amount',
 				orders: "items",
 				receipts: "items",
+				materials: "items",
 				from_date: "posting_date",
 				to_date: "posting_date",
 			},
