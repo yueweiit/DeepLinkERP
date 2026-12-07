@@ -1,6 +1,13 @@
 """Pure validation and stable financial facts for the read-only cashier contract."""
 from __future__ import annotations
 
+try:
+    from frappe import _
+except ImportError:
+    def _(message):
+        return message
+
+
 import hashlib
 import json
 import re
@@ -8,7 +15,6 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 
 SOURCE_SYSTEM = "cashier-payment-archive"
-SOURCE_URL = "https://payment.yueweiportal.com"
 MAX_JSON_BYTES = 5 * 1024 * 1024
 
 
@@ -18,41 +24,41 @@ def digest(value):
 
 def money(value, precision=None, positive=False):
     if not isinstance(value, (str, int, Decimal)) or isinstance(value, bool) or value == "":
-        raise ValueError("金额必须是精确十进制字符串")
+        raise ValueError(_("金额必须是精确十进制字符串"))
     try:
         result = Decimal(str(value))
         if not result.is_finite() or abs(result) >= Decimal("1e14") or (positive and result <= 0):
-            raise ValueError("金额无效")
+            raise ValueError(_("金额无效"))
         if precision is not None and result != result.quantize(Decimal(1).scaleb(-int(precision))):
-            raise ValueError("金额精度不能由原生凭证完整表示，请先核查")
+            raise ValueError(_("金额精度不能由原生凭证完整表示，请先核查"))
         return result
     except InvalidOperation:
-        raise ValueError("金额无效") from None
+        raise ValueError(_("金额无效")) from None
 
 
 def identifier(value):
     if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_.:/-]{1,140}", value):
-        raise ValueError("来源标识无效")
+        raise ValueError(_("来源标识无效"))
     return value
 
 
 def attachment_path(value):
     if not isinstance(value, str) or not re.fullmatch(r"(?:/api/integrations/erp/(attachments|payment-vouchers)/[1-9][0-9]{0,18}|/oa-archive/[0-9a-f]{64})", value):
-        raise ValueError("附件下载路径无效")
+        raise ValueError(_("附件下载路径无效"))
     return value
 
 
 def currency(value):
     if not isinstance(value, str) or not re.fullmatch(r"[A-Z]{3}", value):
-        raise ValueError("来源币种无效，请核查")
+        raise ValueError(_("来源币种无效，请核查"))
     return value
 
 
 def validate_source(item):
     if not isinstance(item, dict) or len(json.dumps(item).encode()) > MAX_JSON_BYTES:
-        raise ValueError("来源数据过大或格式无效")
+        raise ValueError(_("来源数据过大或格式无效"))
     if item.get("source_system") not in {SOURCE_SYSTEM, "dingtalk-oa"} or item.get("application_type") not in {"payment", "reimbursement", "unclassified"}:
-        raise ValueError("来源协议无效")
+        raise ValueError(_("来源协议无效"))
     identifier(item.get("source_id"))
     identifier(item.get("version"))
     currency(item.get("currency"))
@@ -60,17 +66,17 @@ def validate_source(item):
     if item.get("request_date"):
         date.fromisoformat(item["request_date"])
     if not isinstance(item.get("approvals"), dict) or item["approvals"].get("eligibility") not in {"eligible", "blocked"} or not isinstance(item["approvals"].get("raw", {}), dict):
-        raise ValueError("审批信息缺失")
+        raise ValueError(_("审批信息缺失"))
     for key in ("payments", "attachments"):
         if not isinstance(item.get(key), list) or len(item[key]) > 5000:
-            raise ValueError("来源明细无效")
+            raise ValueError(_("来源明细无效"))
         ids = set()
         for row in item[key]:
             if not isinstance(row, dict):
-                raise ValueError("来源明细格式无效")
+                raise ValueError(_("来源明细格式无效"))
             root = identifier(row.get("source_id"))
             if root in ids:
-                raise ValueError("来源明细标识重复")
+                raise ValueError(_("来源明细标识重复"))
             ids.add(root)
             if key == "payments":
                 money(row.get("amount"))
@@ -90,7 +96,7 @@ def attachment_facts(rows):
 def expense_facts(item):
     attachments=item.get("attachments",[])
     if not isinstance(attachments,list) or any(not isinstance(row,dict) for row in attachments):
-        raise ValueError("来源附件事实格式无效，请核对原单")
+        raise ValueError(_("来源附件事实格式无效，请核对原单"))
     facts = {key: item.get(key) for key in ("source_system", "source_id", "source_company", "application_type", "application_type_raw", "applicant", "payee_name", "summary", "request_date", "currency", "original_source_amount", "original_source_currency", "storage_precision_warning", "source_conflict", "currency_conflict", "approvals")}
     if item.get("source_system") == "dingtalk-oa" and "company_mapping_source" in item:
         facts["source_company"] = item["company_mapping_source"]
@@ -152,6 +158,50 @@ def payment_decision(item):
 
 QUICK_TABS = ("all", "pending_work", "pending_payment", "approvals_running", "paid", "reconciliation")
 MONEY_FIELDS = ("amount", "paid_amount", "pending_amount")
+COMPANY_MAPPING_ISSUES = ("法律公司映射已变更", "法律公司映射已移除")
+_MAPPING_NOT_SUPPLIED = object()
+
+
+def company_mapping_change(company, mapped_company):
+    if not company:
+        return None
+    if not mapped_company:
+        return "法律公司映射已移除"
+    if mapped_company != company:
+        return "法律公司映射已变更"
+    return None
+
+
+def current_company_issues(issues, company, mapped_company):
+    """Present the current mapping warning without rewriting cached source facts."""
+    other = [part for part in str(issues or "").split("；") if part and
+             not any(marker in part for marker in COMPANY_MAPPING_ISSUES)]
+    change = company_mapping_change(company, mapped_company)
+    if change == "法律公司映射已变更":
+        other.append("法律公司映射已变更，需要财务复核")
+    elif change == "法律公司映射已移除":
+        other.append("原法律公司映射已移除，需要复核")
+    return "；".join(other)
+
+
+def company_review_state(row, mapped_company=_MAPPING_NOT_SUPPLIED):
+    """A retained historical company is not a confirmed legal attribution."""
+    if not row.get("company"):
+        return "unmapped"
+    if mapped_company is not _MAPPING_NOT_SUPPLIED:
+        return "stale" if company_mapping_change(row.get("company"), mapped_company) else "confirmed"
+    if any(issue in str(row.get("issues") or "") for issue in COMPANY_MAPPING_ISSUES):
+        return "stale"
+    return "confirmed"
+
+
+def company_sync_needed(source_version, company, issues, incoming_version, mapped_company):
+    """Refresh a changed source or an attribution whose cached warning is outdated."""
+    if source_version != incoming_version or (not company and mapped_company):
+        return True
+    cached = {issue for issue in COMPANY_MAPPING_ISSUES if issue in str(issues or "")}
+    current = company_mapping_change(company, mapped_company)
+    return cached != ({current} if current else set())
 
 
 def _row_amounts(row):
@@ -178,13 +228,13 @@ def _work_flags(row, amounts):
         "pending_payment": known and pending > 0 and (row.get("payment_eligibility") or {}).get("can_register_payment") is True,
         "approvals_running": state == "pending",
         "paid": known and pending == 0,
-        "reconciliation": not known or not row.get("company") or state == "unknown" or bool(row.get("source_conflict") or row.get("currency_conflict") or row.get("projection_conflicts")),
+        "reconciliation": not known or company_review_state(row) != "confirmed" or state == "unknown" or bool(row.get("source_conflict") or row.get("currency_conflict") or row.get("projection_conflicts")),
     }
 
 
 def quick_tab_matches(row, tab):
     if tab not in QUICK_TABS:
-        raise ValueError("快捷筛选无效")
+        raise ValueError(_("快捷筛选无效"))
     return _work_flags(row, _row_amounts(row))[tab]
 
 
@@ -227,13 +277,39 @@ def currency_totals(rows):
     return _currency_result(buckets)
 
 
+def company_overview(rows):
+    """Group only confirmed legal attributions; keep uncertain rows separate."""
+    grouped = {}
+    review_counts = {"unmapped": 0, "stale": 0, "payment_unknown": 0, "approval_evidence_missing": 0}
+    for row in rows:
+        state = company_review_state(row)
+        if state != "confirmed":
+            review_counts[state] += 1
+        amounts = _row_amounts(row)
+        if amounts["paid_amount"] is None or amounts["pending_amount"] is None or any(
+                value is not None and value < 0 for value in (amounts["paid_amount"], amounts["pending_amount"])):
+            review_counts["payment_unknown"] += 1
+        review_counts["approval_evidence_missing"] += int(bool(row.get("approval_evidence_missing")))
+        # Never place an old, disputed company value into that company's totals.
+        company = row.get("company") if state == "confirmed" else None
+        entry = grouped.setdefault(company, {"company": company, "count": 0, "currency_counts": {}, "currencies": {}})
+        entry["count"] += 1
+        currency = row.get("currency") or "未知"
+        entry["currency_counts"][currency] = entry["currency_counts"].get(currency, 0) + 1
+        _accumulate_currency(entry["currencies"], row, amounts)
+    result = [{**entry, "currencies": _currency_result(entry["currencies"])} for entry in grouped.values()]
+    result.sort(key=lambda entry: (entry["company"] is None, entry["company"] or ""))
+    return result, review_counts
+
+
 def worklist_summary(rows, tab):
     """One O(N) scan for all shortcut counts and the selected monetary totals."""
     if tab not in QUICK_TABS:
-        raise ValueError("快捷筛选无效")
+        raise ValueError(_("快捷筛选无效"))
     selected, buckets = [], {}
     counts = dict.fromkeys(QUICK_TABS, 0)
     for row in rows:
+        row["company_review_state"] = company_review_state(row)
         amounts = _row_amounts(row)
         flags = _work_flags(row, amounts)
         blockers = []
@@ -241,9 +317,9 @@ def worklist_summary(rows, tab):
             blockers.append("付款金额异常，待核对")
         elif amounts["paid_amount"] is None or amounts["pending_amount"] is None:
             blockers.append("历史付款待核对")
-        if not row.get("company"):
+        if row["company_review_state"] == "unmapped":
             blockers.append("法律公司待确认")
-        elif any(issue in str(row.get("issues") or "") for issue in ("法律公司映射已变更", "法律公司映射已移除")):
+        elif row["company_review_state"] == "stale":
             blockers.append("法律公司归属待复核")
         decision = row.get("payment_eligibility") or {}
         if decision.get("can_register_payment") is not True:
@@ -264,7 +340,7 @@ def event_fingerprint(item, mapping, payment_id=None):
     if payment_id:
         payment = next((p for p in item["payments"] if p["source_id"] == payment_id), None)
         if payment is None:
-            raise ValueError("来源付款已撤回")
+            raise ValueError(_("来源付款已撤回"))
         facts["payment"] = payment_facts(payment)
         facts["payment_mapping"] = mapping.get("payments", {}).get(payment_id)
         facts["evidence"] = attachment_facts([a for a in item["attachments"] if a.get("payment_source_id") == payment_id])
