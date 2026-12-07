@@ -193,18 +193,50 @@
   return `<button type="button" class="btn btn-primary btn-sm dlp-receipt-invoice" data-name="${esc(name)}" data-target="${esc(draft)}">${label(draft ? "继续应付草稿" : "创建采购应付")}</button>`;
  }
 
+ function plannedQuantities(materials, selected) {
+  const planned = {};
+  for (const line of materials?.state === "ok" ? materials.lines : [])
+   for (const row of line.allocations) if (selected.has(row.order)) planned[row.line] = (planned[row.line] || 0) + Number(row.qty);
+  return Object.keys(planned).length ? planned : null;
+ }
+
+ function materialsHTML(materials, selected) {
+  if (!materials || materials.state === "unavailable") return "";
+  const note = text => `<p class="text-muted">${label(text)}</p>`;
+  if (materials.state === "restricted") return note("当前账号不能查看物流物料清单；可按订单号手动选单");
+  if (materials.state === "not_found") return note("没有找到该编号的物流批次物料清单");
+  if (materials.state !== "ok") return note("物流物料清单暂时读取失败；可按订单号手动选单");
+  const batch = materials.batch;
+  const chip = (tone, text) => `<span class="dlp-chip dlp-tone-${tone}">${esc(text)}</span>`;
+  const state = line => {
+   const used = line.allocations.filter(row => selected.has(row.order)).reduce((sum, row) => sum + Number(row.qty), 0);
+   const tags = [!line.allocations.length ? chip("danger", t("无待入库订单"))
+    : used + 1e-9 < line.shipped_qty ? chip("warning", `${t("未匹配")} ${quantity(line.shipped_qty - used)}`) : chip("success", t("已匹配"))];
+   if (line.unit_mismatch) tags.push(chip("warning", t("单位不同，请核对")));
+   if (line.candidate_orders > 1) tags.push(chip("muted", t("多张订单可匹配")));
+   return tags.join(" ");
+  };
+  const orders = line => line.allocations.map(row => `${link("Purchase Order", row.order)} × ${esc(quantity(row.qty))} ${esc(row.uom || "")}`).join("<br>") || "—";
+  const facts = [["物流批次", batch.batch_no || batch.name], ["运单号", batch.waybill_no], ["柜号", batch.container_no]]
+   .filter(([, value]) => value).map(([key, value]) => `${label(key)} ${esc(value)}`).join(" · ");
+  return `<h4>${label("本票物料清单")}</h4><p class="text-muted">${facts}</p>${materials.lines.length ? `<div class="dlp-flow-table"><table class="table"><thead><tr>${
+   ["物料编码", "物料名称", "本次运输", "匹配订单", "状态"].map(key => `<th scope="col">${label(key)}</th>`).join("")}</tr></thead><tbody>${
+   materials.lines.map(line => `<tr><td>${esc(line.material_code)}</td><td>${esc(line.item_name)}</td><td>${esc(quantity(line.shipped_qty))} ${esc(line.unit)}</td><td>${orders(line)}</td><td>${state(line)}</td></tr>`).join("")}</tbody></table></div>` : note("该批次没有物料行")}${
+   materials.truncated ? note("物料行过多，只显示前 500 行") : ""}`;
+ }
+
  function openShipmentPicker() {
   const actions = root.DeepLinkERPPurchasePayments;
   const drawer = actions.createDrawer("按物流收货", true);
   if (!drawer) return;
   const selected = new Map();
-  let matches = [], boundReference = "";
+  let matches = [], boundReference = "", materials = null;
   actions.drawerBody(drawer, `<div class="dlp-shipment-controls">
    <label>${label("运单号 / 批次号 / 审批号")}<input class="form-control" data-shipment-reference maxlength="140"></label>
    <button type="button" class="btn btn-default" data-shipment-search="reference">${label("查关联订单")}</button>
    <label>${label("追加采购订单")}<input class="form-control" data-order-search maxlength="140"></label>
    <button type="button" class="btn btn-default" data-shipment-search="order_search">${label("查订单")}</button>
-   </div><div class="dlp-shipment-results"></div><p class="dlp-shipment-notice text-muted" role="status"></p>`);
+   </div><div class="dlp-shipment-materials"></div><div class="dlp-shipment-results"></div><p class="dlp-shipment-notice text-muted" role="status"></p>`);
   const status = drawer.panel.find(".dlp-shipment-notice");
   const next = root.$(`<button type="button" class="btn btn-primary">${label("核对本次收货")}</button>`).appendTo(drawer.panel.find("footer"));
   const show = () => {
@@ -215,6 +247,7 @@
      selected.has(row.name) ? " checked" : ""}${row.eligible ? "" : " disabled"}></td>
      <td>${esc(row.name)}</td><td>${esc(row.supplier_name || row.supplier)}</td><td>${esc(row.company)}</td>
      <td>${esc(quantity(row.per_received))}%</td><td>${label(row.eligible ? "待收货" : row.reason)}</td></tr>`).join("")}</tbody></table></div>` : "");
+   drawer.panel.find(".dlp-shipment-materials").html(materialsHTML(materials, selected));
    next.prop("disabled", drawer.busy || !selected.size);
   };
   const referenceInput = drawer.panel.find("[data-shipment-reference]");
@@ -224,6 +257,7 @@
     boundReference = reference;
     selected.clear();
     matches = [];
+    materials = null;
     status.text("");
     show();
    }
@@ -237,7 +271,7 @@
     const row = matches.find(item => item.name === name);
     if (row?.eligible) selected.set(name, row);
    } else selected.delete(name);
-   next.prop("disabled", !selected.size);
+   show();
   });
   drawer.panel.on("click.dlpShipment", "[data-shipment-search]", async event => {
    if (drawer.busy) return;
@@ -248,12 +282,18 @@
    if (!value) { drawer.error(new Error(t("请输入物流编号或采购订单号"))); return; }
    drawer.error(new Error(" ")); status.text(""); drawer.setBusy(true);
    try {
+    const shipped = field === "reference" ? Promise.resolve(root.frappe.call({ method: "deeplinkerp_branding.services.shipment_materials.get_shipment_materials", type: "GET", args: { reference }, silent: true }))
+     .then(({ message }) => message, error => ({ state: "error", message: error?.message })) : null;
     const { message } = await root.frappe.call({ method: service + "find_receiving_orders", type: "GET", args: { [field]: value }, silent: true });
+    const listed = shipped ? await shipped : materials;
     if (!drawer.alive() || reference !== boundReference) return;
-    matches = message.orders || [];
+    materials = listed;
+    matches = [...new Map([...(message.orders || []), ...(shipped && materials?.orders || [])].map(row => [row.name, row])).values()];
     for (const row of matches) if (selected.has(row.name)) {
      if (row.eligible) selected.set(row.name, row); else selected.delete(row.name);
     }
+    // Orders the material list matched are the likely receipt; the user can still untick or add orders.
+    if (shipped) for (const row of materials?.orders || []) if (row.eligible && selected.size < 100) selected.set(row.name, row);
     if (!matches.length) status.text(t(field === "reference" ? "没有找到已关联订单，可以按订单号追加" : "没有符合条件的订单"));
     else if (message.has_more) status.text(t("只显示前 100 张，请缩小查询范围"));
    } catch (error) { if (drawer.alive()) drawer.error(error); }
@@ -264,11 +304,12 @@
    if (!selected.size || drawer.busy) return;
    if (!reference) { drawer.error(new Error(t("请填写本次收货的物流编号"))); return; }
    drawer.close(true);
+   const planned = plannedQuantities(materials, selected);
    return actions.batchDocumentDrawer("Purchase Order", [...selected.values()].map(({ name, modified }) => ({ name, modified })),
-    "Purchase Receipt", { reference });
+    "Purchase Receipt", planned ? { reference, quantities: planned } : { reference });
   });
   show();
  }
 
- root.DeepLinkERPPurchaseWorkflow = { approvals, billingStatus, itemSummary, mountList, mountForm, openOrderEditor, openShipmentPicker, link };
+ root.DeepLinkERPPurchaseWorkflow = { approvals, billingStatus, itemSummary, mountList, mountForm, openOrderEditor, openShipmentPicker, link, plannedQuantities, materialsHTML };
 })(globalThis);

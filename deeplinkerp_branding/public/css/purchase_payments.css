@@ -15,6 +15,9 @@
 .dlp-flow-table th { background: var(--subtle-fg); }
 .dlp-flow-table td,.dlp-flow-table th { padding: 8px 10px; white-space: nowrap; }
 .dlp-flow-table td.text-right { font-variant-numeric: tabular-nums; }
+.dlp-shipment-materials .dlp-flow-table table { min-width: 100%; }
+.dlp-shipment-materials .dlp-flow-table td:last-child { white-space: normal; min-width: 120px; }
+.dlp-shipment-materials .dlp-chip { margin: 1px 0; }
 .dlp-flow-links:not(:empty) { border-top: 1px solid var(--border-color); margin-top: 16px; padding-top: 12px; display: grid; gap: 5px; }
 .dlp-flow-links h4 { margin-bottom: 0; }
 .dlp-po-approval { color: var(--blue-600,var(--primary)); text-decoration: underline; text-underline-offset: 2px; }
