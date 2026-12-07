@@ -203,7 +203,7 @@
  function materialsHTML(materials, selected) {
   if (!materials || materials.state === "unavailable") return "";
   const note = text => `<p class="text-muted">${label(text)}</p>`;
-  if (materials.state === "restricted") return note("查看物流物料清单需要海外成本核算的读取权限；可按订单号手动选单");
+  if (materials.state === "restricted") return note("当前账号不能查看物流物料清单；可按订单号手动选单");
   if (materials.state === "not_found") return note("没有找到该编号的物流批次物料清单");
   if (materials.state !== "ok") return note("物流物料清单暂时读取失败；可按订单号手动选单");
   const batch = materials.batch;

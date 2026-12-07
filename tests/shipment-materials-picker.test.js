@@ -37,6 +37,6 @@ test('material list escapes sheet text and reports what is left unmatched by the
  assert.match(html, /无待入库订单/);
  assert.match(html, /单位不同，请核对/);
  assert.match(api.materialsHTML(materials, new Map([['PO-1', {}], ['PO-2', {}]])), /已匹配/);
- assert.match(api.materialsHTML({ state: 'restricted' }, new Map()), /海外成本核算的读取权限/);
+ assert.match(api.materialsHTML({ state: 'restricted' }, new Map()), /不能查看物流物料清单/);
  assert.equal(api.materialsHTML({ state: 'unavailable' }, new Map()), '');
 });

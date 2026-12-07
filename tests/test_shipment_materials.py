@@ -54,10 +54,14 @@ class ShipmentMaterialTests(unittest.TestCase):
 		frappe.whitelist = lambda **kwargs: lambda method: method
 		frappe._ = lambda message: message
 		frappe.throw = lambda message, error=None: (_ for _ in ()).throw((error or ValueError)(message))
-		frappe.has_permission = lambda doctype, permission="read": doctype in self.readable or permission == "create"
+		self.can_create_receipt = True
+		self.reads = []
+		frappe.has_permission = lambda doctype, permission="read": doctype in self.readable if permission == "read" else self.can_create_receipt
 		frappe.db = types.SimpleNamespace(exists=lambda doctype, name: True)
 
-		def get_list(doctype, fields=None, filters=None, or_filters=None, **kwargs):
+		def get_list(doctype, fields=None, filters=None, or_filters=None, reader="get_list", **kwargs):
+			if doctype.startswith("Overseas"):
+				self.reads.append((reader, doctype, tuple(fields)))
 			if doctype == "Overseas Cost Batch":
 				wanted = {value for _, _, value in or_filters}
 				return [row for row in self.batches if wanted & {row.name, row.batch_no, row.waybill_no}]
@@ -67,6 +71,8 @@ class ShipmentMaterialTests(unittest.TestCase):
 			return self.orders
 
 		def get_all(doctype, filters=None, **kwargs):
+			if doctype.startswith("Overseas"):
+				return get_list(doctype, filters=filters, reader="get_all", **kwargs)
 			return [row for row in self.lines if row.parent in filters["parent"][1] and row.item_code in filters["item_code"][1]]
 
 		frappe.get_list, frappe.get_all = get_list, get_all
@@ -134,11 +140,24 @@ class ShipmentMaterialTests(unittest.TestCase):
 		self.assertEqual([row["order"] for row in alpha["allocations"]], ["PO-OLD"])
 		self.assertEqual(alpha["unmatched_qty"], 420)
 
+	def test_cost_users_read_natively(self):
+		self.assertEqual(self.module.get_shipment_materials("WB1")["access"], "native")
+		self.assertEqual({reader for reader, _, _ in self.reads}, {"get_list"})
+
+	def test_receivers_without_cost_access_get_only_logistics_fields(self):
+		self.readable -= {"Overseas Cost Batch", "Overseas Cost Item"}
+		result = self.module.get_shipment_materials("WB1")
+		self.assertEqual((result["state"], result["access"]), ("ok", "receiving"))
+		self.assertEqual(result["quantities"], {"L-NEW": 400, "L-OLD": 100, "L-B": 8})
+		self.assertEqual({reader for reader, _, _ in self.reads}, {"get_all"})
+		selected = set().union(*(fields for _, _, fields in self.reads))
+		self.assertEqual(selected, self.module.BATCH_FIELDS | self.module.ITEM_FIELDS)
+		self.assertFalse(selected & {"unit_price", "goods_value", "total_cost_rmb", "profit_rmb", "sales_amount", "alloc_price_mxn"})
+		self.can_create_receipt = False
+		self.assertEqual(self.module.get_shipment_materials("WB1"), {"state": "restricted"})
+
 	def test_permission_and_lookup_states(self):
 		self.assertEqual(self.module.get_shipment_materials("missing")["state"], "not_found")
-		self.readable.discard("Overseas Cost Item")
-		self.assertEqual(self.module.get_shipment_materials("WB1"), {"state": "restricted"})
-		self.readable.add("Overseas Cost Item")
 		self.readable.discard("Purchase Order")
 		result = self.module.get_shipment_materials("WB1")
 		self.assertEqual((result["orders"], result["quantities"]), ([], {}))

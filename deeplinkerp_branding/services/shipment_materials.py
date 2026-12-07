@@ -1,6 +1,7 @@
 """International shipment material lists for receiving: read the overseas cost batch, match open order lines.
 
-Nothing here writes. The batch is read under its own native permissions; order lines
+Nothing here writes. Cost users read the batch under its native permissions; people who
+may create purchase receipts get only the fixed logistics fields below. Order lines
 come only from readable, receivable purchase orders. Quantities are suggestions the
 receiving drawer pre-fills and the user still confirms line by line.
 """
@@ -109,11 +110,24 @@ def _reference(value):
     return value
 
 
-def _batch(reference):
-    fields = _readable_fields(BATCH)
-    if not (BATCH_FIELDS | {"source_approval_no"}) <= fields:
-        return None
-    rows = frappe.get_list(BATCH, or_filters=[[key, "=", reference] for key in BATCH_KEYS],
+def _access():
+    """native: the cost app's own permissions; receiving: the fixed logistics projection for people who receive goods."""
+    if (BATCH_FIELDS | {"source_approval_no"}) <= _readable_fields(BATCH) \
+            and ITEM_FIELDS | {"batch", "version", "is_excluded"} <= _readable_fields(ITEM):
+        return "native"
+    # Receivers see what is physically on the truck, never prices, costs or profit: only the
+    # constant BATCH_FIELDS / ITEM_FIELDS are ever selected on this path.
+    if frappe.has_permission("Purchase Receipt", "create"):
+        return "receiving"
+    return None
+
+
+def _read(access):
+    return frappe.get_list if access == "native" else frappe.get_all
+
+
+def _batch(reference, access):
+    rows = _read(access)(BATCH, or_filters=[[key, "=", reference] for key in BATCH_KEYS],
         fields=sorted(BATCH_FIELDS), limit_page_length=2)
     if len(rows) > 1:
         frappe.throw(_("编号对应多个物流批次，请按具体批次号查询或手动选单"))
@@ -160,12 +174,13 @@ def get_shipment_materials(reference: str = "") -> dict:
         frappe.throw(_(SHIPMENT_WAREHOUSE_PERMISSION), frappe.PermissionError)
     if not frappe.db.exists("DocType", BATCH) or not frappe.db.exists("DocType", ITEM):
         return {"state": "unavailable"}
-    batch = _batch(reference)
-    if batch is None or not ITEM_FIELDS | {"batch", "version", "is_excluded"} <= _readable_fields(ITEM):
+    access = _access()
+    if not access:
         return {"state": "restricted"}
+    batch = _batch(reference, access)
     if batch is False:
         return {"state": "not_found"}
-    rows = frappe.get_list(ITEM, filters={"batch": batch.name, "version": batch.current_version, "is_excluded": 0},
+    rows = _read(access)(ITEM, filters={"batch": batch.name, "version": batch.current_version, "is_excluded": 0},
         fields=sorted(ITEM_FIELDS), order_by="row_no asc, idx asc", limit_page_length=LINE_LIMIT + 1)
     lines = material_lines(rows[:LINE_LIMIT])
     candidates, orders = _candidates({line["material_code"] for line in lines})
@@ -176,6 +191,6 @@ def get_shipment_materials(reference: str = "") -> dict:
             quantities[row["line"]] = quantities.get(row["line"], 0.0) + row["qty"]
     used = {row["order"] for line in allocated for row in line["allocations"]}
     return {
-        "state": "ok", "batch": dict(batch), "lines": allocated, "truncated": len(rows) > LINE_LIMIT,
+        "state": "ok", "access": access, "batch": dict(batch), "lines": allocated, "truncated": len(rows) > LINE_LIMIT,
         "orders": [row for row in orders if row["name"] in used], "quantities": quantities,
     }
