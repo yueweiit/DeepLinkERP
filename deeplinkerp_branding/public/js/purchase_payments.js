@@ -269,14 +269,16 @@
   const cols=[receipt?'来源采购订单':'来源单据','物料编码','物料名称','单位',receipt?'本次入库':'本次计费数量','单价','仓库'];
   return `<div class="dlp-document-items"><table class="table table-bordered"><thead><tr>${cols.map(label=>`<th scope="col">${esc(t(label))}</th>`).join('')}</tr></thead><tbody>${(doc.items || []).map((row,index)=>`<tr data-row="${index}"><td>${esc(row.source_name || '—')}</td><td>${esc(row.item_code)}</td><td>${esc(row.item_name)}</td><td>${esc(row.uom)}</td><td data-edit="qty"></td><td data-edit="rate"></td><td data-edit="warehouse"></td></tr>`).join('')}</tbody></table></div>`;
  }
- async function mountDocumentItems(drawer,projection,session,scope=drawer.panel,zeroQty=false){
+ async function mountDocumentItems(drawer,projection,session,scope=drawer.panel,zeroQty=false,planned=null){
   const doc=projection.document,tasks=[];
+  // A shipment starts at zero; a logistics material list may suggest quantities, never above the native maximum.
+  const initial=row=>{const value=Number(planned?.[row.key] ?? 0),limit=Number(row.max_qty);return Number.isFinite(value) && value>0?(Number.isFinite(limit)?Math.min(value,limit):value):0;};
   for(const [index,row] of (doc.items || []).entries())for(const field of ['qty','rate','warehouse']){
    const holder=scope.find(`[data-row="${index}"] [data-edit="${field}"]`),editable=projection.editable_item_fields.includes(field);
    if(!editable)holder.html(esc(field==='warehouse'?(row[field] || '—'):field==='rate'?money(row[field]):quantity(row[field])));
    else {
-    const value=zeroQty && field==='qty'?0:row[field];
-    if(zeroQty && field==='qty')session.touchItem(row.key,field,0);
+    const value=zeroQty && field==='qty'?initial(row):row[field];
+    if(zeroQty && field==='qty')session.touchItem(row.key,field,value);
     tasks.push(input(drawer,holder,{native_doctype:doc.doctype+' Item',currency_context:doc,fieldname:field,fieldtype:field==='warehouse'?'Link':field==='rate'?'Currency':'Float',options:field==='warehouse'?'Warehouse':undefined,label:field==='qty'?t("数量"):field==='rate'?t("单价"):t("仓库")},value,(entered,raw)=>session.touchItem(row.key,field,field==='qty' && !String(raw ?? '').trim()?null:entered)).then(control=>{if(field==='warehouse')control.get_query=()=>({filters:{company:doc.company,is_group:0}});}));
    }
    if(field==='qty')$(`<small class="text-muted">${esc(t('最多'))} ${quantity(row.max_qty)}</small>`).appendTo(holder);
@@ -299,12 +301,12 @@
   const context=()=>({source_doctype:sourceType,target_doctype:targetType,sources,merge,...(shipment.reference?{shipment_reference:shipment.reference}:{})});
   async function display(result){
    projections=result.documents;sessions=projections.map(editSession);saved=projections.every(row=>Boolean(row.document.name));if(result.sources)sources=result.sources;
-   body(drawer,`${sources.map(row=>link(sourceType,row.name)).join(' · ')}${shipment.reference?`<p><strong>${esc(t('物流批次或审批号'))}</strong> · ${esc(shipment.reference)}</p>`:''}<p>${targetType==='Purchase Receipt'?(shipment.reference?t("按实际收货填写数量；零不入库。兼容订单合并，不兼容订单分别成单。"):t("核对每行数量和仓库。保存草稿不改变库存；确认对本批全部单据执行原生提交。")):t("每张入库分别确认应付，不更新库存；付款需下一步明确确认。")}</p>${!shipment.reference && !saved && targetType==='Purchase Receipt'?`<label>${t("入库方式")} <select class="form-control dlp-batch-mode"><option value="0"${!merge?' selected':''}>${t("逐单入库")}</option><option value="1"${merge?' selected':''}>${t("合并入库")}</option></select></label>`:''}${projections.map((projection,index)=>{const doc=projection.document;return `<section data-batch-document="${index}"><p>${doc.name?link(targetType,doc.name):t("第 {0} 张", [index+1])} · ${esc(doc.company)} · ${esc(doc.supplier)} · ${doc.docstatus===1?money(doc.grand_total,doc.currency)+' · ':''}${doc.docstatus===1?t("已提交"):doc.name && shipment.reference?t("本票已有草稿"):t("草稿")}</p>${documentTable(doc)}<div class="dlp-batch-headers"></div>${projection.advanced_reason?`<p class="text-warning">${esc(projection.advanced_reason)}</p>`:''}</section>`;}).join('')}`);
+   body(drawer,`${sources.map(row=>link(sourceType,row.name)).join(' · ')}${shipment.reference?`<p><strong>${esc(t('物流批次或审批号'))}</strong> · ${esc(shipment.reference)}</p>`:''}<p>${targetType==='Purchase Receipt'?(shipment.reference?(shipment.quantities?t("数量已按物流物料清单预填，请按实际收货核对；零不入库。兼容订单合并，不兼容订单分别成单。"):t("按实际收货填写数量；零不入库。兼容订单合并，不兼容订单分别成单。")):t("核对每行数量和仓库。保存草稿不改变库存；确认对本批全部单据执行原生提交。")):t("每张入库分别确认应付，不更新库存；付款需下一步明确确认。")}</p>${!shipment.reference && !saved && targetType==='Purchase Receipt'?`<label>${t("入库方式")} <select class="form-control dlp-batch-mode"><option value="0"${!merge?' selected':''}>${t("逐单入库")}</option><option value="1"${merge?' selected':''}>${t("合并入库")}</option></select></label>`:''}${projections.map((projection,index)=>{const doc=projection.document;return `<section data-batch-document="${index}"><p>${doc.name?link(targetType,doc.name):t("第 {0} 张", [index+1])} · ${esc(doc.company)} · ${esc(doc.supplier)} · ${doc.docstatus===1?money(doc.grand_total,doc.currency)+' · ':''}${doc.docstatus===1?t("已提交"):doc.name && shipment.reference?t("本票已有草稿"):t("草稿")}</p>${documentTable(doc)}<div class="dlp-batch-headers"></div>${projection.advanced_reason?`<p class="text-warning">${esc(projection.advanced_reason)}</p>`:''}</section>`;}).join('')}`);
    drawer.setBusy(true);drawer.panel.find('footer').find('.dlp-batch-save,.dlp-batch-confirm,.dlp-next-ap,.dlp-next-pay,.dlp-batch-retry').remove();
    for(const [index,projection] of projections.entries()){
     const scope=drawer.panel.find(`[data-batch-document="${index}"]`);
     const { document: doc }=projection, newShipment=Boolean(shipment.reference && !doc.name);
-    await mountDocumentItems(drawer,projection,sessions[index],scope,newShipment);
+    await mountDocumentItems(drawer,projection,sessions[index],scope,newShipment,shipment.quantities);
     for(const field of projection.editable_fields || [])if(HEADERS_FOR_DRAWER.includes(field))await input(drawer,$('<div></div>').appendTo(scope.find('.dlp-batch-headers')),{native_doctype:targetType,fieldname:field,label:{posting_date:'单据日期',remarks:'备注',bill_no:'供应商票据号',bill_date:'票据日期'}[field]},doc[field],entered=>sessions[index].touch(field,entered));
    }
    drawer.panel.find('.dlp-batch-mode').on('change.dlpDrawer',async event=>{if(drawer.busy)return;const next=Number(event.target.value);const change=async()=>{merge=next;await load();};if(sessions.some(session=>session.dirty()))frappe.confirm(t("切换方式会丢弃未保存的输入，继续？"),change);else await change();});
