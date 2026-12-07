@@ -26,14 +26,17 @@ add_to_apps_screen = [
 
 # include js, css files in header of desk.html
 app_include_css = [
+	"/assets/deeplinkerp_branding/css/dlp_ui.css?v=0.0.1",
 	"/assets/deeplinkerp_branding/css/desk_first_load.css?v=1",
 	"/assets/deeplinkerp_branding/css/stock_entry_form.css?v=0.0.6",
-	"/assets/deeplinkerp_branding/css/stock_movement_workspace.css?v=3",
+	"/assets/deeplinkerp_branding/css/stock_movement_workspace.css?v=4",
 	"/assets/deeplinkerp_branding/css/deeplinkerp_navigation.css?v=0.0.14",
 	"/assets/deeplinkerp_branding/css/purchase_payments.css?v=0.0.11",
-	"/assets/deeplinkerp_branding/css/purchase_order_list.css?v=0.0.43",
-    "/assets/deeplinkerp_branding/css/operating_expenses.css?v=0.0.10",
-	"/assets/deeplinkerp_branding/css/sales_order_list.css?v=0.0.16",
+	"/assets/deeplinkerp_branding/css/list_chrome.css?v=0.0.3",
+	"/assets/deeplinkerp_branding/css/purchase_order_list.css?v=0.0.46",
+	"/assets/deeplinkerp_branding/css/operating_expenses.css?v=0.0.11",
+	"/assets/deeplinkerp_branding/css/sales_order_list.css?v=0.0.18",
+	"/assets/deeplinkerp_branding/css/doc_overview.css?v=0.0.2",
 	"/assets/deeplinkerp_branding/css/inventory_detail.bundle.css?v=0.0.18",
 	"/assets/deeplinkerp_branding/css/item_create_layout.css?v=0.0.1",
 	"/assets/deeplinkerp_branding/css/form_grid_insert.css?v=0.0.1",
@@ -41,7 +44,9 @@ app_include_css = [
 ]
 app_include_js = [
 	"/assets/deeplinkerp_branding/js/desk_first_load.js?v=2",
-	"/assets/deeplinkerp_branding/js/compact_list.js?v=0.0.45",
+	"/assets/deeplinkerp_branding/js/compact_list.js?v=0.0.46",
+	"/assets/deeplinkerp_branding/js/sales_order_status.js?v=0.0.2",
+	"/assets/deeplinkerp_branding/js/doc_overview.js?v=0.0.1",
 	"/assets/deeplinkerp_branding/js/material_request_workspace.js?v=9",
 	"/assets/deeplinkerp_branding/js/purchase_payments.js?v=0.0.32",
 	"/assets/deeplinkerp_branding/js/purchase_workflow.js?v=4",
@@ -94,7 +99,7 @@ doctype_list_js = {
 doctype_js = {"Material Request": "public/js/material_request_form.js", **{doctype: "public/js/purchase_payment_form.js" for doctype in ("Purchase Order", "Purchase Receipt", "Purchase Invoice", "Payment Entry")}}
 doctype_js["OA Purchase Request"] = "public/js/oa_purchase_request.js"
 doctype_js["Item"] = "public/js/item_form.js"
-doctype_js["Sales Order"] = ["public/js/sales_order_company.js", "public/js/sales_order_form.js"]
+doctype_js["Sales Order"] = ["public/js/sales_order_company.js", "public/js/sales_order_form.js", "public/js/sales_order_overview.js"]
 doctype_js["Stock Entry"] = [
 	"public/js/stock_entry_quantity_labels.js",
 	"public/js/stock_entry_location_dropdown.js",

@@ -31,10 +31,10 @@
 				if (!header.df.collapsible && !header.df.hide_label) {
 					header.wrapper.addClass("dlp-sales-order-header");
 					const toggle = $('<button type="button" class="btn btn-default btn-xs dlp-sales-header-more" aria-expanded="false"></button>')
-						.text(__("订单资料")).prependTo(header.body);
+						.text(__("更多订单资料")).prependTo(header.body);
 					toggle.on("click", () => {
 						const expanded = toggle.attr("aria-expanded") !== "true";
-						toggle.attr("aria-expanded", String(expanded));
+						toggle.attr("aria-expanded", String(expanded)).text(expanded ? __("收起订单资料") : __("更多订单资料"));
 						header.wrapper.toggleClass("dlp-sales-header-expanded", expanded);
 					});
 				}
@@ -42,7 +42,7 @@
 			if (frm.dlp_sales_layout_doc !== frm.doc.name) {
 				frm.dlp_sales_layout_doc = frm.doc.name;
 				header.wrapper.removeClass("dlp-sales-header-expanded");
-				header.body.find(".dlp-sales-header-more").attr("aria-expanded", "false");
+				header.body.find(".dlp-sales-header-more").attr("aria-expanded", "false").text(__("更多订单资料"));
 			}
 			// Grid builds its label once; changing DocField.label after render doesn't refresh it.
 			frm.fields_dict.items.grid.wrapper?.children("label.control-label").text(__("订单产品明细"));

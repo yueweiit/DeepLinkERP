@@ -45,8 +45,10 @@ class OperatingExpenseAssetsTest(unittest.TestCase):
 		self.assertEqual(len([p for p in hooks.app_include_css if "operating_expenses.css" in p]), 1)
 
 	def test_shared_compact_styles_and_scoped_viewport_are_registered(self):
-		shared = (ROOT / "deeplinkerp_branding/public/css/purchase_order_list.css").read_text()
-		self.assertIn(", .dlp-operating-expense-grid-active)", shared)
+		shared = (ROOT / "deeplinkerp_branding/public/css/list_chrome.css").read_text()
+		self.assertIn("body.dlp-grid-active .dlp-po-grid", shared)
+		compact = (ROOT / "deeplinkerp_branding/public/js/compact_list.js").read_text()
+		self.assertIn('"dlp-grid-active"', compact)
 		specific = ROOT / "deeplinkerp_branding/public/css/operating_expenses.css"
 		self.assertTrue(specific.exists(), "Scoped operating-expenses styles missing")
 		self.assertIn("--dlp-operating-result-max-height", specific.read_text())
@@ -112,9 +114,12 @@ class OperatingExpenseAssetsTest(unittest.TestCase):
 			self.assertIn(label + ",", translations)
 
 	def test_operating_navigation_keeps_normal_width_and_its_own_visible_scrollbar(self):
-		shared = (ROOT / "deeplinkerp_branding/public/css/purchase_order_list.css").read_text()
-		narrow = shared.split("@media (min-width: 768px)", 1)[1].split("@media (max-width:", 1)[0]
-		self.assertNotIn(".dlp-operating-expense-grid-active", narrow)
+		css = ROOT / "deeplinkerp_branding/public/css"
+		shared = (css / "list_chrome.css").read_text() + (css / "purchase_order_list.css").read_text()
+		for desktop in shared.split("@media (min-width: 768px)")[1:]:
+			narrow = desktop.split("@media", 1)[0]
+			self.assertNotIn(".dlp-operating-expense-grid-active", narrow)
+			self.assertNotIn(".dlp-grid-active", narrow)
 		specific = (ROOT / "deeplinkerp_branding/public/css/operating_expenses.css").read_text()
 		self.assertIn(".body-sidebar-top", specific)
 		self.assertIn(".body-sidebar-top:not(#page-form-builder *)", specific)
