@@ -14,8 +14,15 @@ def selector_specificity(selector):
 	)
 
 
+def shared_list_css():
+	"""Shared grid chrome plus the purchase adapter, read as the purchase-order route sees them."""
+	root = Path(__file__).resolve().parents[1] / "deeplinkerp_branding/public/css"
+	css = (root / "list_chrome.css").read_text() + "\n" + (root / "purchase_order_list.css").read_text()
+	return css.replace("body.dlp-grid-active", "body.dlp-purchase-order-grid-active")
+
+
 def table_style_rules():
-	css = (Path(__file__).resolve().parents[1] / "deeplinkerp_branding/public/css/purchase_order_list.css").read_text()
+	css = shared_list_css()
 	css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
 	css = re.sub(r":is\([^)]*\)", ".dlp-purchase-order-grid-active", css)
 	return [(selector.strip(), rule) for selectors, rule in re.findall(r"([^{}]+)\{([^}]+)\}", css) for selector in selectors.split(",")]
@@ -90,10 +97,7 @@ class PurchaseOrderAssetsTest(unittest.TestCase):
 			self.assertRegex(rule.group(1), re.escape(property_name) + r":\s*" + re.escape(value) + r"\s*;")
 
 	def test_header_and_rows_do_not_distribute_extra_width_between_columns(self):
-		css = (
-			Path(__file__).resolve().parents[1]
-			/ "deeplinkerp_branding/public/css/purchase_order_list.css"
-		).read_text()
+		css = shared_list_css()
 		css = re.sub(r"body:is\([^)]*\.dlp-purchase-order-grid-active[^)]*\)", "body.dlp-purchase-order-grid-active", css)
 		shared_grid_rule = re.search(
 			r"\.dlp-po-grid-header-columns,\s*"
@@ -112,7 +116,7 @@ class PurchaseOrderAssetsTest(unittest.TestCase):
 		self.assertRegex(header_rule.group(1), r"font-size:\s*inherit\s*;")
 
 	def test_business_compact_density_and_company_wrapping_preserve_standard_and_detail_clamps(self):
-		css = (Path(__file__).resolve().parents[1] / "deeplinkerp_branding/public/css/purchase_order_list.css").read_text()
+		css = shared_list_css()
 		compact = re.search(r"body:is\([^)]*\) \.dlp-po-grid:not\(\.dlp-po-standard\)\s*\{([^}]+)\}", css)
 		self.assertIsNotNone(compact)
 		self.assertRegex(compact.group(1), r"font-size:\s*12px;")
@@ -127,7 +131,7 @@ class PurchaseOrderAssetsTest(unittest.TestCase):
 		self.assertRegex(css, r"\.dlp-purchase-detail-text\s*\{[^}]*-webkit-line-clamp:\s*3;")
 
 	def test_header_outer_stack_beats_native_first_row_and_both_body_sticky_columns(self):
-		css = (Path(__file__).resolve().parents[1] / "deeplinkerp_branding/public/css/purchase_order_list.css").read_text()
+		css = shared_list_css()
 		css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
 		css = re.sub(r"body:is\([^)]*\)", "body.dlp-purchase-order-grid-active", css)
 		selector, rule = next((selector.strip(), rule) for selector, rule in re.findall(r"([^{}]+)\{([^}]+)\}", css) if ":has(> .dlp-po-grid-header)" in selector)
@@ -149,8 +153,9 @@ class PurchaseOrderAssetsTest(unittest.TestCase):
 		self.assertRegex(sales, r"body\.dlp-sales-order-grid-active \.dlp-po-grid \.result-container\s*\{[^}]*max-height:\s*none;[^}]*overflow-x:\s*auto;[^}]*overflow-y:\s*hidden;")
 		viewbar = re.search(r"\.dlp-sales-viewbar\s*\{([^}]+)\}", sales).group(1)
 		self.assertIn("display:contents", viewbar)
-		mode_menu = re.search(r"body\.dlp-sales-order-grid-active:not\(\.dlp-mes-navigation-enabled\) \.dlp-interface-mode-menu\s*\{([^}]+)\}", sales)
-		self.assertIsNotNone(mode_menu, "The narrow classic Sales sidebar must keep its mode menu inside the viewport")
+		chrome = (root / "list_chrome.css").read_text()
+		mode_menu = re.search(r"body\.dlp-grid-active:not\(\.dlp-mes-navigation-enabled\) \.dlp-interface-mode-menu\s*\{([^}]+)\}", chrome)
+		self.assertIsNotNone(mode_menu, "Narrow classic grid sidebars must keep their mode menu inside the viewport")
 		self.assertRegex(mode_menu.group(1), r"left:\s*0\s*;")
 		self.assertRegex(mode_menu.group(1), r"right:\s*auto\s*;")
 		inventory = (root / "inventory_detail.bundle.css").read_text()
@@ -158,7 +163,7 @@ class PurchaseOrderAssetsTest(unittest.TestCase):
 		self.assertRegex(mobile_inventory, r"max-height:\s*var\(--dlp-inventory-result-max-height,\s*calc\(100vh - 230px\)\);")
 
 	def test_compact_and_inventory_tables_offer_normal_width_mouse_scrollbar_tracks(self):
-		css = (Path(__file__).resolve().parents[1] / "deeplinkerp_branding/public/css/purchase_order_list.css").read_text()
+		css = shared_list_css()
 		shared = r"[^{}]*\.dlp-po-grid \.result-container[^{}]*,\s*\.inventory-detail \.id-table-wrap"
 		base = re.search(shared + r"\s*\{([^}]+)\}", css)
 		self.assertIsNotNone(base, "Existing compact and inventory scrollers should share visible scrollbar styles")
