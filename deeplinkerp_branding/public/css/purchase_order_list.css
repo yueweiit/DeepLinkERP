@@ -427,34 +427,6 @@ body:is(.dlp-purchase-order-grid-active, .dlp-material-request-grid-active, .dlp
 		left: 0;
 		right: auto;
 	}
-
-	body.dlp-sales-order-grid-active:not(.dlp-mes-navigation-enabled) {
-		--sidebar-width: 132px;
-	}
-
-	body.dlp-sales-order-grid-active:not(.dlp-mes-navigation-enabled) .body-sidebar {
-		padding: 6px;
-		gap: 8px;
-	}
-
-	body.dlp-sales-order-grid-active:not(.dlp-mes-navigation-enabled) .body-sidebar .header-subtitle,
-	body.dlp-sales-order-grid-active:not(.dlp-mes-navigation-enabled) .body-sidebar .sidebar-user-button .text-secondary {
-		display: none;
-	}
-
-	body.dlp-sales-order-grid-active:not(.dlp-mes-navigation-enabled) .body-sidebar .sidebar-item-label {
-		font-size: 13px;
-	}
-
-	body.dlp-sales-order-grid-active:not(.dlp-mes-navigation-enabled) .custom-filters-right-sidebar-container,
-	body.dlp-sales-order-grid-active:not(.dlp-mes-navigation-enabled) .custom-filters-right-sidebar {
-		width: 56px;
-	}
-
-	body.dlp-sales-order-grid-active:not(.dlp-mes-navigation-enabled) .custom-filters-right-sidebar-item {
-		width: 48px;
-		min-height: 48px;
-	}
 }
 
 @media (max-width: 767.98px) {
