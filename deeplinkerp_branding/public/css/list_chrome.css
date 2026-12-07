@@ -1,14 +1,11 @@
 /* Shared chrome for every compact grid route (body.dlp-grid-active is set by compact_list.js). */
-.dlp-procurement-tabs { display:flex; gap:8px; flex-wrap:wrap; margin:10px 0; }
-.dlp-procurement-tabs a,.dlp-procurement-tabs button { padding:6px 16px; border:0; border-radius:4px; background:var(--control-bg,#f3f3f3); color:var(--text-color); }
-.dlp-procurement-tabs .active { background:var(--btn-default-hover-bg); color:var(--heading-color,var(--text-color)); font-weight:600; }
-.dlp-procurement-tabs button:disabled,.dlp-finance-disabled { opacity:.5; cursor:not-allowed; }
 body.dlp-grid-active {
-	--dlp-po-border: #e1e8f0;
-	--dlp-po-header-bg: #f4f7fb;
+	--dlp-po-border: var(--border-color);
+	--dlp-po-header-bg: var(--subtle-fg);
 	--dlp-po-row-bg: var(--fg-color, #fff);
-	--dlp-po-row-alt: #f8fafc;
-	--dlp-po-hover: #edf5ff;
+	--dlp-po-row-alt: var(--fg-color, #fff);
+	--dlp-po-hover: var(--highlight-color, var(--subtle-fg));
+	--dlp-po-column-border: 0;
 }
 
 body.dlp-grid-active .layout-main-section-wrapper {
@@ -18,27 +15,18 @@ body.dlp-grid-active .layout-main-section-wrapper {
 body.dlp-grid-active .layout-main-section,
 body.dlp-grid-active .frappe-list {
 	min-width: 0;
-	border-radius: 4px;
-}
-
-body.dlp-grid-active .page-head-content {
-	min-height: 42px;
-	padding: 4px 12px;
-}
-
-body.dlp-grid-active .page-title h3 {
-	font-size: 18px;
+	border-radius: var(--dlp-radius);
 }
 
 body.dlp-grid-active .dlp-po-grid {
 	font-size: 13px;
-	--dlp-po-row-height: 30px;
+	--dlp-po-row-height: 34px;
 	--dlp-po-cell-padding: 4px 7px;
 }
 
 body.dlp-grid-active .dlp-po-standard,
 body.dlp-grid-active .dlp-po-standard .dlp-po-grid {
-	--dlp-po-row-height: 40px;
+	--dlp-po-row-height: 42px;
 	--dlp-po-cell-padding: 7px 9px;
 	font-size: 14px;
 }
@@ -92,11 +80,10 @@ body.dlp-grid-active .dlp-po-filters .control-label {
 	white-space: nowrap;
 }
 
-body.dlp-grid-active .dlp-po-filter { width: 125px; }
-body.dlp-grid-active .dlp-po-filter[data-fieldname="search"] { width: 230px; }
-body.dlp-grid-active .dlp-po-filter[data-fieldname="from_date"],
-body.dlp-grid-active .dlp-po-filter[data-fieldname="to_date"] { width: 135px; }
-body.dlp-grid-active .dlp-po-filter[data-fieldname="company"] { width: 150px; }
+body.dlp-grid-active .dlp-po-filter { width: auto; min-width: 100px; max-width: 220px; flex: 1 1 110px; }
+body.dlp-grid-active .dlp-po-filter:is([data-fieldname="search"], [data-fieldname="keyword"]) { min-width: 150px; max-width: none; flex: 1.3 1 200px; }
+body.dlp-grid-active .dlp-po-filter:is([data-fieldname="from_date"], [data-fieldname="to_date"], [data-fieldname="date_from"], [data-fieldname="date_to"]) { min-width: 112px; flex: 0.9 1 120px; }
+body.dlp-grid-active .dlp-po-filter:is([data-fieldname="company"], [data-fieldname="supplier"], [data-fieldname="financial_status"]) { min-width: 120px; flex: 1 1 140px; }
 
 body.dlp-grid-active .dlp-po-toolbar label,
 body.dlp-grid-active .dlp-po-paging label {
@@ -129,24 +116,21 @@ body.dlp-grid-active .dlp-po-filters input,
 body.dlp-grid-active .dlp-po-filters select,
 body.dlp-grid-active .dlp-po-toolbar select,
 body.dlp-grid-active .dlp-po-paging select,
-body.dlp-grid-active .dlp-po-filters .btn,
-body.dlp-grid-active .dlp-po-toolbar .btn,
-body.dlp-grid-active .dlp-po-paging .btn,
-body.dlp-grid-active .page-actions .btn {
-	min-height: 30px;
-	height: 30px;
-	padding: 3px 8px;
-	border-radius: 4px;
-	font-size: 13px;
+body.dlp-grid-active .dlp-po-filters .btn:not(:where(.dlp-sales-tabs, .dlp-mr-views, .dlp-operating-list-tabs) *),
+body.dlp-grid-active .dlp-po-toolbar .btn:not(:where(.dlp-sales-tabs, .dlp-mr-views, .dlp-operating-list-tabs) *),
+body.dlp-grid-active .dlp-po-paging .btn {
+	min-height: var(--dlp-control-height);
+	height: var(--dlp-control-height);
+	padding: 4px 10px;
+	border-radius: var(--dlp-radius);
+	font-size: var(--dlp-font-ui);
 }
 
 body.dlp-grid-active .dlp-po-filters .input-with-feedback {
 	background: var(--control-bg, #f6f8fa);
 }
 
-body.dlp-grid-active .dlp-po-toolbar {
-	border-top: 1px solid var(--dlp-po-border);
-}
+
 
 body.dlp-grid-active .dlp-po-grid .result-container {
 	max-width: 100%;
@@ -155,7 +139,7 @@ body.dlp-grid-active .dlp-po-grid .result-container {
 	height: auto !important;
 	overflow: auto;
 	border: 1px solid var(--dlp-po-border);
-	border-radius: 2px;
+	border-radius: var(--dlp-radius);
 }
 
 body.dlp-purchase-order-grid-active .dlp-po-grid .result-container { max-height:var(--dlp-purchase-result-max-height,calc(100dvh - 320px)); }
@@ -163,8 +147,8 @@ body.dlp-purchase-order-grid-active .dlp-po-grid .result-container { max-height:
 /* Both existing table surfaces keep visible, mouse-draggable scrollbar tracks. */
 body.dlp-grid-active .dlp-po-grid .result-container,
 .inventory-detail .id-table-wrap {
-	--dlp-table-scrollbar-track: #e7edf3;
-	--dlp-table-scrollbar-thumb: #687b91;
+	--dlp-table-scrollbar-track: var(--control-bg);
+	--dlp-table-scrollbar-thumb: var(--text-muted);
 	scrollbar-width: auto;
 	scrollbar-color: auto;
 	scrollbar-gutter: stable;
@@ -394,8 +378,9 @@ body.dlp-grid-active .dlp-po-summary {
 	gap: 12px;
 	min-height: 32px;
 	padding: 6px 8px;
-	background: #edf5ff;
+	background: var(--subtle-fg);
 	border: 1px solid var(--dlp-po-border);
+	border-radius: var(--dlp-radius);
 	color: var(--text-color, #253447);
 	font-size: 13px;
 	font-variant-numeric: tabular-nums;
@@ -422,11 +407,9 @@ body.dlp-grid-active .dlp-po-grid :focus-visible {
 	outline-offset: -2px;
 }
 
-@media (min-width: 768px) {
-	body.dlp-purchase-order-grid-active:not(.dlp-mes-navigation-enabled) .dlp-interface-mode-menu {
-		left: 0;
-		right: auto;
-	}
+body.dlp-grid-active:not(.dlp-mes-navigation-enabled) .dlp-interface-mode-menu {
+	left: 0;
+	right: auto;
 }
 
 @media (max-width: 767.98px) {
@@ -455,17 +438,4 @@ body.dlp-grid-active .dlp-po-grid :focus-visible {
 	body.dlp-grid-active .dlp-po-grid .result-container {
 		max-height: 55dvh;
 	}
-}
-
-[data-theme="dark"] body.dlp-grid-active,
-body[data-theme="dark"].dlp-grid-active {
-	--dlp-po-border: #384456;
-	--dlp-po-header-bg: #263346;
-	--dlp-po-row-alt: #202c3d;
-	--dlp-po-hover: #223b59;
-}
-
-[data-theme="dark"] body.dlp-grid-active .dlp-po-summary,
-body[data-theme="dark"].dlp-grid-active .dlp-po-summary {
-	background: #223b59;
 }

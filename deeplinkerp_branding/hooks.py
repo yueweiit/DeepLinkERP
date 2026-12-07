@@ -26,15 +26,16 @@ add_to_apps_screen = [
 
 # include js, css files in header of desk.html
 app_include_css = [
+	"/assets/deeplinkerp_branding/css/dlp_ui.css?v=0.0.1",
 	"/assets/deeplinkerp_branding/css/desk_first_load.css?v=1",
 	"/assets/deeplinkerp_branding/css/stock_entry_form.css?v=0.0.6",
-	"/assets/deeplinkerp_branding/css/stock_movement_workspace.css?v=3",
+	"/assets/deeplinkerp_branding/css/stock_movement_workspace.css?v=4",
 	"/assets/deeplinkerp_branding/css/deeplinkerp_navigation.css?v=0.0.14",
 	"/assets/deeplinkerp_branding/css/purchase_payments.css?v=0.0.11",
-	"/assets/deeplinkerp_branding/css/list_chrome.css?v=0.0.1",
-	"/assets/deeplinkerp_branding/css/purchase_order_list.css?v=0.0.45",
-    "/assets/deeplinkerp_branding/css/operating_expenses.css?v=0.0.10",
-	"/assets/deeplinkerp_branding/css/sales_order_list.css?v=0.0.17",
+	"/assets/deeplinkerp_branding/css/list_chrome.css?v=0.0.3",
+	"/assets/deeplinkerp_branding/css/purchase_order_list.css?v=0.0.46",
+	"/assets/deeplinkerp_branding/css/operating_expenses.css?v=0.0.11",
+	"/assets/deeplinkerp_branding/css/sales_order_list.css?v=0.0.18",
 	"/assets/deeplinkerp_branding/css/doc_overview.css?v=0.0.2",
 	"/assets/deeplinkerp_branding/css/inventory_detail.bundle.css?v=0.0.18",
 	"/assets/deeplinkerp_branding/css/item_create_layout.css?v=0.0.1",

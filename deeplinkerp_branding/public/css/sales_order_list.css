@@ -1,38 +1,25 @@
-body.dlp-sales-order-grid-active{--dlp-po-border:var(--border-color);--dlp-po-header-bg:var(--subtle-fg);--dlp-po-row-alt:var(--fg-color);--dlp-po-hover:var(--highlight-color);--dlp-po-column-border:0;--dlp-table-scrollbar-track:var(--control-bg);--dlp-table-scrollbar-thumb:var(--text-muted)}
+body.dlp-sales-order-grid-active{--dlp-table-scrollbar-track:var(--control-bg);--dlp-table-scrollbar-thumb:var(--text-muted)}
 [data-theme=dark] body.dlp-sales-order-grid-active,body[data-theme=dark].dlp-sales-order-grid-active{--dlp-table-scrollbar-track:#263346;--dlp-table-scrollbar-thumb:#8ca0b8}
 body.dlp-sales-order-grid-active .main-section{overflow-x:hidden;overflow-y:auto}
 body.dlp-sales-order-grid-active .layout-main-section-wrapper{width:100%;max-width:100%;flex:1 1 0;min-width:0}
-body.dlp-sales-order-grid-active .page-head-content{height:auto;flex-wrap:wrap;gap:6px}
-body.dlp-sales-order-grid-active .page-actions,body.dlp-sales-order-grid-active .page-actions .standard-actions{display:flex;flex-wrap:wrap;gap:6px;min-width:0;max-width:100%}
-body.dlp-sales-order-grid-active .page-actions .btn{max-width:100%;height:auto;min-height:30px;white-space:normal;overflow-wrap:anywhere}
 /* The right page owns vertical scrolling. These two grids only scroll sideways. */
 body.dlp-sales-order-grid-active .dlp-po-grid .result-container{max-height:none;height:auto !important;overflow-x:auto;overflow-y:hidden;container-type:inline-size;scrollbar-gutter:auto}
 body.dlp-sales-order-grid-active .dlp-po-filters{width:100%;gap:6px;flex-wrap:wrap}
-body.dlp-sales-order-grid-active .dlp-po-filter{width:auto;min-width:100px;flex:1 1 110px}
-body.dlp-sales-order-grid-active .dlp-po-filter[data-fieldname=search]{width:auto;min-width:150px;flex:1.3 1 170px}
-body.dlp-sales-order-grid-active .dlp-po-filter[data-fieldname=financial_status]{width:auto;min-width:140px;flex:1 1 145px}
-body.dlp-sales-order-grid-active .dlp-po-filter:is([data-fieldname=from_date],[data-fieldname=to_date]){width:auto;min-width:112px;flex:0.9 1 120px}
-body.dlp-sales-order-grid-active .dlp-po-filter[data-fieldname=company]{width:auto;min-width:120px;flex:1 1 130px}
 body.dlp-sales-order-grid-active .dlp-purchase-more-filters{position:relative;flex:0 0 auto}
 body.dlp-sales-order-grid-active .dlp-purchase-more-filters>summary{list-style:none;cursor:pointer;white-space:nowrap}
 body.dlp-sales-order-grid-active .dlp-purchase-more-filters>summary::-webkit-details-marker{display:none}
 body.dlp-sales-order-grid-active .dlp-purchase-advanced-filters{display:none}
 body.dlp-sales-order-grid-active .dlp-purchase-more-filters[open]>.dlp-purchase-advanced-filters{display:flex;flex-wrap:wrap;gap:8px;position:absolute;right:0;top:calc(100% + 6px);z-index:30;width:min(720px,calc(100vw - 40px));padding:12px;background:var(--fg-color,#fff);border:1px solid var(--dlp-po-border);border-radius:4px;box-shadow:0 4px 16px #142a4630}
 body.dlp-sales-order-grid-active .dlp-purchase-advanced-filters .filter-section{width:100%}
-body.dlp-sales-order-grid-active .dlp-po-toolbar{gap:6px;padding:6px 0;align-items:center;flex-wrap:wrap}
 .dlp-sales-viewbar{display:contents}
-.dlp-sales-tabs,.dlp-sales-release-action{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;max-width:100%}
+.dlp-sales-release-action{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;max-width:100%}
 .dlp-sales-tabs{order:0}.dlp-sales-release-action{order:1;flex:1 1 auto}
-.dlp-sales-tabs .btn{white-space:nowrap}.dlp-sales-tabs [aria-pressed=true]{font-weight:600;color:var(--text-color);background:var(--control-bg);border-color:transparent}
-body.dlp-sales-order-grid-active .dlp-sales-release-action .btn{height:30px;min-height:30px;padding:3px 10px;font-size:13px;font-weight:600;white-space:nowrap}
+body.dlp-sales-order-grid-active .dlp-sales-release-action .btn{height:var(--dlp-control-height);min-height:var(--dlp-control-height);padding:4px 10px;font-size:var(--dlp-font-ui);font-weight:600;white-space:nowrap}
 .dlp-sales-selected{font-size:12px;color:var(--text-muted,#666)}
 .dlp-sales-notice{font-size:12px;margin:2px 0 6px}.dlp-sales-preset{order:2;width:auto;max-width:150px}
 body.dlp-sales-order-grid-active .dlp-po-toolbar>label{order:3}
 body.dlp-sales-order-grid-active .dlp-po-columns{order:4}
 body.dlp-sales-order-grid-active .dlp-po-export{order:5}
-body.dlp-sales-order-grid-active:not(.dlp-mes-navigation-enabled) .dlp-interface-mode-menu{left:0;right:auto;}
-body.dlp-sales-order-grid-active .dlp-po-grid-row{min-height:34px}
-body.dlp-sales-order-grid-active .dlp-po-standard .dlp-po-grid-row{min-height:42px}
 body.dlp-sales-order-grid-active .dlp-po-grid-cell{line-height:1.35}
 body.dlp-sales-order-grid-active .dlp-po-grid .dlp-po-grid-header-columns{border-bottom:0}
 body.dlp-sales-order-grid-active .dlp-sales-expand{flex:none;width:28px;min-height:30px;padding:0;text-align:center;color:var(--text-color);font-size:16px}
@@ -40,8 +27,6 @@ body.dlp-sales-order-grid-active .dlp-po-grid-cell.dlp-po-frozen:not([data-field
 body.dlp-sales-order-grid-active .dlp-po-grid:not(.dlp-sales-finance) [data-fieldname=_select]{width:0!important;visibility:hidden;padding:0}
 body.dlp-sales-order-grid-active .dlp-sales-finance{--dlp-sales-selection:36px}
 .dlp-sales-tabs:not(:has([data-sales-view=finance][aria-pressed=true]))+.dlp-sales-release-action,.dlp-sales-notice:empty{display:none}
-body.dlp-sales-order-grid-active .dlp-po-toolbar,body.dlp-sales-order-grid-active .dlp-po-grid .result-container{border:0}
-body.dlp-sales-order-grid-active .dlp-po-grid .dlp-po-summary{background:var(--subtle-fg)}
 body.dlp-sales-order-grid-active .dlp-po-grid a.dlp-sales-name{color:var(--text-color);font-weight:600;text-decoration:underline;text-underline-offset:2px}
 body.dlp-sales-order-grid-active .dlp-po-grid-cell[data-fieldname=dlp_actions]{position:sticky;right:0;z-index:4;background:var(--fg-color,#fff);border-left:1px solid var(--dlp-po-border)}
 body.dlp-sales-order-grid-active .dlp-po-grid-header .dlp-po-grid-cell[data-fieldname=dlp_actions]{z-index:6;background:var(--dlp-po-header-bg)}
@@ -53,31 +38,8 @@ body.dlp-sales-order-grid-active .dlp-po-grid-cell:is([data-fieldname=dlp_receip
 body.dlp-sales-order-grid-active .dlp-po-grid-row:has([data-fieldname=dlp_receipts]){min-height:54px;height:auto;align-items:stretch}
 .dlp-sales-name,.dlp-sales-expand{border:0;background:transparent;padding:0;color:var(--text-color,#171717);text-align:left;max-width:100%;cursor:pointer}
 .dlp-sales-name{white-space:normal;overflow-wrap:anywhere;font-size:13px}
-.dlp-sales-state{display:inline-block;font-size:12px;padding:3px 6px;background:var(--subtle-fg);border-radius:4px;white-space:normal}
-.dlp-sales-state.dlp-sales-financial-pending{color:#805400;background:#fff4d2;border:1px solid #e8ca83;font-weight:600}
-.dlp-sales-state.dlp-sales-financial-approved{color:#176534;background:#e3f4e8;border:1px solid #a8d8b4;font-weight:600}
-.dlp-sales-state.dlp-sales-financial-rejected{color:#a12828;background:#fde6e4;border:1px solid #e9b3af;font-weight:600}
-.dlp-sales-state.dlp-sales-financial-unknown{color:#566273;background:#f1f3f5;border:1px solid #d7dde5;font-weight:600}
-:is([data-theme=dark] body,body[data-theme=dark]) .dlp-sales-state.dlp-sales-financial-pending{color:#f6ca73;background:#3d2e16;border-color:#7b6030}
-:is([data-theme=dark] body,body[data-theme=dark]) .dlp-sales-state.dlp-sales-financial-approved{color:#93dfaa;background:#183b2b;border-color:#3c7550}
-:is([data-theme=dark] body,body[data-theme=dark]) .dlp-sales-state.dlp-sales-financial-rejected{color:#ffaea8;background:#442324;border-color:#91514e}
-:is([data-theme=dark] body,body[data-theme=dark]) .dlp-sales-state.dlp-sales-financial-unknown{color:#cbd3dd;background:#293443;border-color:#576477}
-.dlp-sales-state:is(.dlp-sales-tone-info,.dlp-sales-tone-warning,.dlp-sales-tone-success,.dlp-sales-tone-danger,.dlp-sales-tone-muted){font-weight:600;border:1px solid transparent;white-space:nowrap}
-.dlp-sales-state.dlp-sales-tone-info{color:#1d4f91;background:#e8f1fc;border-color:#b9d2f0}
-.dlp-sales-state.dlp-sales-tone-warning{color:#805400;background:#fff4d2;border-color:#e8ca83}
-.dlp-sales-state.dlp-sales-tone-success{color:#176534;background:#e3f4e8;border-color:#a8d8b4}
-.dlp-sales-state.dlp-sales-tone-danger{color:#a12828;background:#fde6e4;border-color:#e9b3af}
-.dlp-sales-state.dlp-sales-tone-muted{color:#566273;background:#f1f3f5;border-color:#d7dde5}
-:is([data-theme=dark] body,body[data-theme=dark]) .dlp-sales-state.dlp-sales-tone-info{color:#9cc4f5;background:#1b3150;border-color:#3d5f8c}
-:is([data-theme=dark] body,body[data-theme=dark]) .dlp-sales-state.dlp-sales-tone-warning{color:#f6ca73;background:#3d2e16;border-color:#7b6030}
-:is([data-theme=dark] body,body[data-theme=dark]) .dlp-sales-state.dlp-sales-tone-success{color:#93dfaa;background:#183b2b;border-color:#3c7550}
-:is([data-theme=dark] body,body[data-theme=dark]) .dlp-sales-state.dlp-sales-tone-danger{color:#ffaea8;background:#442324;border-color:#91514e}
-:is([data-theme=dark] body,body[data-theme=dark]) .dlp-sales-state.dlp-sales-tone-muted{color:#cbd3dd;background:#293443;border-color:#576477}
 .dlp-sales-due{display:inline-block;margin-left:6px;padding:0 5px;border-radius:3px;font-size:11px;font-weight:600;line-height:18px;white-space:nowrap}
-.dlp-sales-due.dlp-sales-tone-danger{color:#a12828;background:#fde6e4}
-.dlp-sales-due.dlp-sales-tone-warning{color:#805400;background:#fff4d2}
-:is([data-theme=dark] body,body[data-theme=dark]) .dlp-sales-due.dlp-sales-tone-danger{color:#ffaea8;background:#442324}
-:is([data-theme=dark] body,body[data-theme=dark]) .dlp-sales-due.dlp-sales-tone-warning{color:#f6ca73;background:#3d2e16}
+.dlp-sales-due:is(.dlp-sales-tone-danger,.dlp-sales-tone-warning){color:var(--dlp-tone-fg);background:var(--dlp-tone-bg)}
 .dlp-sales-expanded{padding:8px 10px;background:var(--subtle-fg,#f7f8fa);width:100cqw;max-width:100%;min-width:0;box-sizing:border-box;position:sticky;left:0;border-bottom:1px solid var(--dlp-po-border,#d9e3ed);box-shadow:inset 3px 0 0 var(--primary,#1677ff)}
 .dlp-sales-expanded>strong{display:block;line-height:20px;margin-bottom:4px;padding-left:28px;font-size:12px;color:var(--text-muted,#6b7785)}
 .dlp-sales-uom{color:var(--text-muted,#6b7785);font-size:11px}
