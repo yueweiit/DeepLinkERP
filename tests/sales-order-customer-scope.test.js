@@ -8,24 +8,34 @@ function query(view, delegated = false) {
 	const allowed = new Set(["custom_factory_parent", "custom_delegated_fulfilment", "custom_process_status"]);
 	return grid.transformQuery({filters, or_filters}, {allowed, salesView:view, salesDelegatedQueue:delegated, quick:{}});
 }
-test("customer and factory scopes use the origin link before query, without changing search or company", () => {
-	for (const [view, op] of [["all", "not set"], ["mine", "not set"], ["finance", "not set"], ["factory", "set"]]) {
+test("every sales view excludes technical orders before paging, without changing search or company", () => {
+	for (const [view, op] of [["all", "not set"], ["mine", "not set"], ["finance", "not set"], ["factory", "not set"]]) {
 		const result = query(view);
 		assert.deepEqual(result.filters[0], ["Sales Order", "company", "=", "permitted company"]);
 		assert.deepEqual(result.filters[1], ["Sales Order", "custom_factory_parent", "is", op]);
 		assert.equal(result.or_filters[0][3], "%text%");
 	}
 });
-test("finance can find delegated originals without including ordinary manual holds", () => {
-	const active = query("finance").filters, delegated = query("finance", true).filters;
-	assert.ok(active.some(f => f[1] === "status" && f[3].includes("On Hold")));
-	assert.ok(delegated.some(f => f[1] === "status" && f[3] === "On Hold"));
-	assert.ok(delegated.some(f => f[1] === "custom_delegated_fulfilment" && f[3] === 1));
+test("finance lists pending originals together without a separate factory tab", () => {
+	const active = query("finance").filters;
+	assert.deepEqual(active.find(f => f[1] === "status")[3], ["Closed", "Cancelled", "Stopped"]);
+	assert.ok(active.some(f => f[1] === "docstatus" && f[3] === 1));
 });
-test("product routing is escaped and native hold remains visible", () => {
-	assert.match(grid.renderValue("dlp_product", {dlp_producers:["<F>"]}, {}), /生产公司.*&lt;F&gt;/);
-	assert.match(grid.renderValue("dlp_business_state", {status:"On Hold", custom_delegated_fulfilment:1}, {}), /分厂履约 · 原单暂停/);
-	assert.doesNotMatch(grid.renderValue("dlp_business_state", {status:"On Hold"}, {}), /分厂履约/);
+test("one production column is inserted after product in existing layouts and can then be hidden", () => {
+	const columns = ["name", "dlp_product", "delivery_date"], allowed = new Set([...columns, "dlp_producer"]);
+	const prefs = grid.normalizePreferences({version:5,columns}, allowed);
+	assert.deepEqual(prefs.columns, ["name","dlp_product","dlp_producer","delivery_date"]);
+	assert.deepEqual(grid.normalizePreferences({...prefs,columns},allowed).columns, columns);
+	assert.deepEqual(grid.presets.main.slice(2,5), ["dlp_product","dlp_producer","delivery_date"]);
+	assert.equal(grid.renderValue("dlp_producer", {dlp_producers:["<F>"]}, {}), "&lt;F&gt;");
+	assert.equal(grid.renderValue("dlp_producer", {}, {}), "—");
+	assert.doesNotMatch(grid.renderValue("dlp_product", {dlp_product:"P",dlp_producers:["COMPANY"]}, {}), /COMPANY/);
+});
+test("legacy commercial rows show their recorded business milestone; manual pause remains a pause", () => {
+	const doc = {docstatus:1,status:"On Hold",custom_process_status:"Pending Production"};
+	assert.match(grid.renderValue("dlp_business_state", {...doc,custom_delegated_fulfilment:1}, {}), /生产已放行/);
+	assert.match(grid.renderValue("dlp_business_state", doc, {}), /已暂停/);
+	assert.match(grid.renderValue("status", doc, {}), /已暂停/);
 });
 test("unreadable source fails closed; a SKU restricts parent identities without joining the item table", () => {
 	const args = {filters:[]};

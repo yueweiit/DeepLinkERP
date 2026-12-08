@@ -44,7 +44,7 @@ app_include_css = [
 ]
 app_include_js = [
 	"/assets/deeplinkerp_branding/js/desk_first_load.js?v=3",
-	"/assets/deeplinkerp_branding/js/compact_list.js?v=0.0.46",
+	"/assets/deeplinkerp_branding/js/compact_list.js?v=0.0.47",
 	"/assets/deeplinkerp_branding/js/sales_order_status.js?v=0.0.3",
 	"/assets/deeplinkerp_branding/js/doc_overview.js?v=0.0.2",
 	"/assets/deeplinkerp_branding/js/purchase_material_list.js?v=0.0.1",

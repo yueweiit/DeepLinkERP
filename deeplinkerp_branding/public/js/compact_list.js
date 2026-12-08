@@ -412,7 +412,7 @@
 
 	function providerActive(controller) { return Boolean(config.provider && (config.provider.alwaysActive || controller.pageSurface || controller.providerScope !== "orders")); }
 	function providerReadonly(controller) { return providerActive(controller) && (controller.pageSurface || typeof config.providerSelectable !== "function"); }
-	function rowSelectable(controller, doc) { return !providerActive(controller) || (!providerReadonly(controller) && config.providerSelectable(doc)); }
+	function rowSelectable(controller, doc) { return providerActive(controller) ? !providerReadonly(controller) && config.providerSelectable(doc) : config.nativeRowSelectable?.(doc) !== false; }
 	function displayColumns(controller) { return providerActive(controller) ? config.provider.columns : COLUMNS; }
 	function displayPermissions(controller) { return providerActive(controller) ? controller.providerAllowed : controller.displayAllowed; }
 	function visibleColumns(controller) {
@@ -702,8 +702,8 @@
 		list.get_checked_items = function (...args) {
 			if (providerReadonly(controller)) return [];
 			const checked = originals.get_checked_items?.apply(this, args) || [];
-			if (!providerActive(controller)) return checked;
-			const names = new Set(this.data.map(doc => doc.name));
+			if (!providerActive(controller) && !config.nativeRowSelectable) return checked;
+			const names = new Set(this.data.filter(doc => rowSelectable(controller, doc)).map(doc => doc.name));
 			return checked.filter(doc => names.has(typeof doc === "string" ? doc : doc.name));
 		};
 		list.set_rows_as_checked = function (...args) { if (!providerReadonly(controller)) return originals.set_rows_as_checked?.apply(this, args); };
