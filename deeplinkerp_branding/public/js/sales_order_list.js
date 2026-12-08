@@ -260,6 +260,11 @@
 		if (!salesListActive(controller)) { invalidateReleaseSelection(controller, t("未选择订单")); return Promise.resolve(); }
 		const selected = controller.list.get_checked_items?.() || [];
 		const names = [...new Set(selected.map(row => typeof row === "string" ? row : row.name).filter(Boolean))];
+		if (controller.productPending || (controller.quick?.product && (!controller.productScope ||
+			controller.productScope.code !== controller.quick.product || names.some(name => !controller.productScope.names.includes(name))))) {
+			invalidateReleaseSelection(controller);
+			return Promise.resolve();
+		}
 		const key = releaseSelectionKey(controller);
 		if (!force && controller.salesReleaseKey === key) return controller.salesReleasePromise || Promise.resolve();
 		controller.salesReleaseKey = key;
@@ -323,19 +328,34 @@
 	function mountControls(controller) {
 		controller.salesView = "all"; controller.salesExpanded = new Map();
 		const refresh = controller.list.refresh;
+		const exportCurrent = controller.exportCurrent;
+		controller.exportCurrent = async function (...args) {
+			while (controller.productPending) await controller.productPending;
+			if (controller.quick.product && controller.productScope?.code !== controller.quick.product)
+				throw new Error(t("筛选更新失败，请重试。"));
+			return exportCurrent.apply(this, args);
+		};
 		controller.list.refresh = async function (...args) {
 			const code = controller.quick.product;
 			const token = controller.productRequest = Symbol();
+			const hadProduct = controller.productPending || controller.productScope;
+			controller.productPending = null;
 			controller.productScope = null;
+			if (code || hadProduct) {
+				controller.list.clear_checked_items?.();
+				invalidateReleaseSelection(controller);
+			}
 			if (code) {
 				try {
-					const names = await call("orders_with_product", {item_code:code});
+					const names = await (controller.productPending = call("orders_with_product", {item_code:code}));
 					if (token !== controller.productRequest || code !== controller.quick.product) return;
 					controller.productScope = {code, names};
 				} catch (error) {
 					if (token !== controller.productRequest) return;
 					await refresh.apply(this, args);
 					throw error;
+				} finally {
+					if (token === controller.productRequest) controller.productPending = null;
 				}
 			}
 			return refresh.apply(this, args);
