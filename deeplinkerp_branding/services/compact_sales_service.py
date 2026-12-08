@@ -54,7 +54,10 @@ def _product_companies(docs, fields):
 		return {}
 	catalog = frappe.cache.get_value("mexico_factory_stock_catalog_v2") or frappe.cache.get_value("mexico_factory_stock_catalog_v2_verified")
 	if not catalog:
-		return {}
+		from .mexico_factory import stock_catalog
+		catalog = stock_catalog()
+		if not catalog:
+			return {}
 	companies = {}
 	visible = {}
 	for code in {item.item_code for doc in relevant for item in doc.items if item.item_code}:
