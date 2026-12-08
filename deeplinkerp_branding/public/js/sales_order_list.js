@@ -330,7 +330,10 @@
 		const refresh = controller.list.refresh;
 		const exportCurrent = controller.exportCurrent;
 		controller.exportCurrent = async function (...args) {
-			while (controller.productPending) await controller.productPending;
+			const request = controller.productRequest, filters = JSON.stringify(controller.quick);
+			if (controller.productPending) await controller.productPending;
+			if (request !== controller.productRequest || filters !== JSON.stringify(controller.quick))
+				throw new Error(t("筛选已改变，请重新导出。"));
 			if (controller.quick.product && controller.productScope?.code !== controller.quick.product)
 				throw new Error(t("筛选更新失败，请重试。"));
 			return exportCurrent.apply(this, args);
