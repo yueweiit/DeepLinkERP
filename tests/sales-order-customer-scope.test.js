@@ -29,11 +29,17 @@ test("one production column is inserted after product in existing layouts and ca
 	assert.deepEqual(grid.presets.main.slice(2,5), ["dlp_product","dlp_producer","delivery_date"]);
 	assert.equal(grid.renderValue("dlp_producer", {dlp_producers:["<F>"]}, {}), "&lt;F&gt;");
 	assert.equal(grid.renderValue("dlp_producer", {}, {}), "—");
+	assert.equal(grid.renderValue("dlp_producer", {dlp_producers:["A","B"]}, {}), "A / B");
 	assert.doesNotMatch(grid.renderValue("dlp_product", {dlp_product:"P",dlp_producers:["COMPANY"]}, {}), /COMPANY/);
 });
 test("legacy commercial rows show their recorded business milestone; manual pause remains a pause", () => {
 	const doc = {docstatus:1,status:"On Hold",custom_process_status:"Pending Production"};
-	assert.match(grid.renderValue("dlp_business_state", {...doc,custom_delegated_fulfilment:1}, {}), /生产已放行/);
+	assert.match(grid.renderValue("dlp_business_state", {...doc,custom_delegated_fulfilment:1,custom_factory_residual:0}, {}), /生产已放行/);
+	for (const residual of [1,undefined]) {
+		const manual={...doc,custom_delegated_fulfilment:1,custom_factory_residual:residual};
+		assert.match(grid.renderValue("dlp_business_state", manual, {}), /已暂停/);
+		assert.match(grid.renderValue("custom_process_status", manual, {}), /已暂停/);
+	}
 	assert.match(grid.renderValue("dlp_business_state", doc, {}), /已暂停/);
 	assert.match(grid.renderValue("status", doc, {}), /已暂停/);
 });
