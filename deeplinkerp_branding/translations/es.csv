@@ -3814,3 +3814,8 @@ ERP 草稿与 MES 用料不一致，未执行操作。,El borrador ERP no coinci
 业务状态,Estado del pedido
 发货设置,Configuración de entrega
 收起产品明细,Ocultar partidas
+对客订单,Pedidos de clientes
+工厂履约单,Pedidos de surtido de fábrica
+分厂履约 · 原单暂停,Surtido por fábrica · pedido original en pausa
+查看分厂履约待审原单,Ver pedidos originales pendientes con surtido por fábrica
+生产公司,Empresa de producción

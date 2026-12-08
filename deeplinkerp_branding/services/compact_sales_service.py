@@ -9,6 +9,7 @@ from deeplinkerp_branding.services.purchase_payment_service import _RecordReader
 
 HEADER_FIELDS = {"company", "customer", "customer_name", "custom_crm_order_no", "custom_odt", "title", "contact_display", "contact_mobile", "contact_email", "transaction_date", "delivery_date", "currency", "grand_total", "party_account_currency", "advance_paid", "custom_process_status", "status", "per_delivered", "docstatus", "custom_remark", "project", "owner", "creation", "modified", "modified_by"}
 ITEM_FIELDS = {"idx", "item_code", "item_name", "custom_specifications", "custom_version", "qty", "uom", "rate", "custom_item_tax_amount", "amount", "delivery_date", "description", "custom_product", "warehouse"}
+MEXICO_ORDER_COMPANIES = {"LEMOS MX", "YW MOLDES", "YUEWEI MX"}
 
 
 def _names(value):
@@ -30,6 +31,28 @@ def _delivery_source(doc, fields):
 	if "delivered_by_supplier" in fields:
 		return {"dlp_supplier_delivery": any(item.get("delivered_by_supplier") for item in doc.items)}
 	return {}
+
+
+def _product_companies(docs, fields):
+	"""Read only verified product routing. A stock owner alone is not a manufacturer."""
+	relevant = [doc for doc in docs if doc.company in MEXICO_ORDER_COMPANIES]
+	if "item_code" not in fields or not relevant:
+		return {}
+	catalog = frappe.cache.get_value("mexico_factory_stock_catalog_v2") or frappe.cache.get_value("mexico_factory_stock_catalog_v2_verified")
+	if not catalog:
+		return {}
+	companies = {}
+	visible = {}
+	for code in {item.item_code for doc in relevant for item in doc.items if item.item_code}:
+		assignment = catalog.assign(code)
+		if assignment.category not in {"finished_goods", "semi_finished"} or not assignment.company:
+			continue
+		company = assignment.company
+		if company not in visible:
+			visible[company] = frappe.has_permission("Company", "read", doc=company)
+		if visible[company]:
+			companies[code] = company
+	return companies
 
 
 @frappe.whitelist()
@@ -66,10 +89,13 @@ def get_sales_display_details(sales_orders):
 			if error.name and not error.name.startswith("crm_integration"):
 				raise
 			details = {}
+		producers = _product_companies(docs.values(), fields)
 		for name, doc in docs.items():
 			row = result[name]
 			row.update(_delivery_source(doc, fields))
 			if fields:
+				if producers and doc.company in MEXICO_ORDER_COMPANIES:
+					row["dlp_producers"] = sorted({producers[item.item_code] for item in doc.items if item.item_code in producers})
 				row["dlp_item_count"] = len(doc.items)
 				row["dlp_product"] = details.get(name, {}).get("product") or (doc.items[0].item_name if doc.items and "item_name" in fields else "")
 				if "qty" in fields:
@@ -96,8 +122,11 @@ def get_sales_order_details(sales_order):
 	item_fields = _child_fields()
 	header.update(_delivery_source(doc, item_fields))
 	items = []
+	producers = _product_companies([doc], item_fields)
 	for item in doc.items if item_fields else []:
 		row = {field: item.get(field) for field in ITEM_FIELDS & item_fields}
+		if producers:
+			row["dlp_producer"] = producers.get(item.item_code)
 		if "description" in row:
 			row["description"] = strip_html(row["description"] or "")
 		items.append(row)
@@ -106,7 +135,7 @@ def get_sales_order_details(sales_order):
 	if {"file_name", "file_url"} <= file_fields and frappe.has_permission("File", "read"):
 		attachments = frappe.get_list("File", filters={"attached_to_doctype": "Sales Order", "attached_to_name": doc.name},
 			fields=["file_name", "file_url"], limit_page_length=100)
-	return {"header": header, "items": items, "item_fields": sorted(item_fields & ITEM_FIELDS), "attachments": attachments,
+	return {"header": header, "items": items, "item_fields": sorted(item_fields & ITEM_FIELDS) + (["dlp_producer"] if producers else []), "attachments": attachments,
 		"can_edit": bool(frappe.has_permission("Sales Order", "write", doc=doc)),
 		"can_create_payment_entry": bool(doc.docstatus == 1 and frappe.has_permission("Payment Entry", "create"))}
 

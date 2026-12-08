@@ -103,6 +103,20 @@ class SalesSummaryTests(unittest.TestCase):
 					self.assertNotIn("dlp_uom", row)
 					self.assertNotIn("dlp_multiple_units", row)
 
+	def test_product_routing_uses_visible_factories_and_manufactured_items_only(self):
+		catalog = Mock()
+		catalog.assign.side_effect = lambda code: NativeRow(company={"B": "other"}.get(code, "factory"), category={"M": "material"}.get(code, "finished_goods"))
+		self.frappe.cache = Mock()
+		self.frappe.cache.get_value.return_value = catalog
+		self.frappe.has_permission = lambda dt, perm, doc: doc == "factory"
+		doc = NativeRow(company="LEMOS MX", items=[NativeRow(item_code=c) for c in ("A", "B", "M", "A")])
+		self.assertEqual(self.sales._product_companies([doc], set()), {})
+		self.frappe.cache.get_value.assert_not_called()
+		self.assertEqual(self.sales._product_companies([doc], {"item_code"}), {"A": "factory"})
+		self.assertEqual(catalog.assign.call_count, 3)
+		doc.company = "another company"
+		self.assertEqual(self.sales._product_companies([doc], {"item_code"}), {})
+
 	def test_delivery_source_never_infers_a_warehouse_when_source_permission_is_missing(self):
 		doc = NativeRow(items=[NativeRow(delivered_by_supplier=0), NativeRow(delivered_by_supplier=1)])
 		self.assertEqual(self.sales._delivery_source(doc, set()), {})
