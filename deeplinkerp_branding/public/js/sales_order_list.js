@@ -146,6 +146,8 @@
 		if (controller.salesView === "mine" && controller.allowed.has("owner")) args.filters.push(["Sales Order", "owner", "=", root.frappe.session.user]);
 		if (controller.allowed.has("custom_factory_parent"))
 			args.filters.push(["Sales Order", "custom_factory_parent", "is", controller.salesView === "factory" ? "set" : "not set"]);
+		else if (controller.list?.meta?.fields?.some(field => field.fieldname === "custom_factory_parent"))
+			args.filters.push(["Sales Order", "name", "in", []]);
 		if (controller.salesView === "finance") {
 			if (!controller.allowed.has("custom_process_status")) { args.filters.push(["Sales Order", "name", "in", []]); controller.$salesNotice?.text(t("无权查看财务审核状态，请联系管理员。")); }
 			else {
@@ -158,7 +160,8 @@
 		if (controller.quick.financial_status && financialGroups[controller.quick.financial_status]) {
 			args.filters.push(controller.allowed.has("custom_process_status") ? ["Sales Order", "custom_process_status", "in", financialGroups[controller.quick.financial_status]] : ["Sales Order", "name", "in", []]);
 		}
-		if (controller.quick.product && controller.allowed.has("items")) args.filters.push(["Sales Order Item", "item_code", "=", controller.quick.product]);
+		if (controller.quick.product)
+			args.filters.push(["Sales Order", "name", "in", controller.productScope?.code === controller.quick.product ? controller.productScope.names : []]);
 		return args;
 	}
 	function switchView(controller, view) {
@@ -249,6 +252,10 @@
 	}
 	function updateReleaseSelection(controller, force = false) {
 		if (!controller?.$salesViewbar) return Promise.resolve();
+		if (controller.salesView === "finance" && controller.salesDelegatedQueue) {
+			invalidateReleaseSelection(controller, t("请打开原单核对"));
+			return Promise.resolve();
+		}
 		if (controller.allowed && !controller.allowed.has("custom_process_status")) { invalidateReleaseSelection(controller, t("无权查看财务审核状态，请联系管理员。")); return Promise.resolve(); }
 		if (!salesListActive(controller)) { invalidateReleaseSelection(controller, t("未选择订单")); return Promise.resolve(); }
 		const selected = controller.list.get_checked_items?.() || [];
@@ -315,6 +322,24 @@
 	}
 	function mountControls(controller) {
 		controller.salesView = "all"; controller.salesExpanded = new Map();
+		const refresh = controller.list.refresh;
+		controller.list.refresh = async function (...args) {
+			const code = controller.quick.product;
+			const token = controller.productRequest = Symbol();
+			controller.productScope = null;
+			if (code) {
+				try {
+					const names = await call("orders_with_product", {item_code:code});
+					if (token !== controller.productRequest || code !== controller.quick.product) return;
+					controller.productScope = {code, names};
+				} catch (error) {
+					if (token !== controller.productRequest) return;
+					await refresh.apply(this, args);
+					throw error;
+				}
+			}
+			return refresh.apply(this, args);
+		};
 		if (!root.$ || !controller.$toolbar) return;
 		dismissAutomaticOnboarding(controller);
 		const scoped = controller.allowed.has("custom_factory_parent");
@@ -470,7 +495,7 @@
 	function dismissAutomaticOnboarding(controller) {
 		return grid.dismissAutomaticOnboarding(controller, root);
 	}
-	const grid = engine.create({ doctype: "Sales Order", controllerKey: "dlpSalesOrderGrid", routeClass: "dlp-sales-order-grid-active", columns: COLUMNS, freezeUntil: "name", hideSequence: true, selectionTrack: "var(--dlp-sales-selection, 0px)", selectionEnabled: controller => controller.salesView === "finance", defaultColumns: presets.main, preferenceVersion: 5, migratePreferences, keepColumnHeader: true, onSelectionChange: updateReleaseSelection, purchaseChrome: true, mainFilterFields: ["search"],
+	const grid = engine.create({ doctype: "Sales Order", controllerKey: "dlpSalesOrderGrid", routeClass: "dlp-sales-order-grid-active", columns: COLUMNS, freezeUntil: "name", hideSequence: true, selectionTrack: "var(--dlp-sales-selection, 0px)", selectionEnabled: controller => controller.salesView === "finance" && !controller.salesDelegatedQueue, defaultColumns: presets.main, preferenceVersion: 5, migratePreferences, keepColumnHeader: true, onSelectionChange: updateReleaseSelection, purchaseChrome: true, mainFilterFields: ["search"],
 		computedFields: ["dlp_product", "dlp_quantity", "dlp_sales_person", "dlp_receipts", "dlp_sync", "dlp_last_confirmation", "dlp_business_state", "dlp_actions"], extraFields: ["customer", "custom_crm_order_no", "party_account_currency", "custom_delegated_fulfilment"],
 		numbers: ["grand_total", "advance_paid", "per_delivered", "per_billed"], dates: ["transaction_date", "delivery_date"], moneySummary: true, quickFields: ["company", "customer"], searchFields: ["name", "custom_crm_order_no", "customer_name", "custom_odt"], optionLabels: { financial_status: financialLabels, custom_process_status: statusLabels, status: orderStatusLabels },
 		controls: [{ fieldname: "search", fieldtype: "Data", label: t("订单号 / 客户 / ODT") }, { fieldname: "customer", fieldtype: "Link", options: "Customer", label: t("客户") }, { fieldname: "financial_status", permission_field: "custom_process_status", fieldtype: "Select", label: t("财务审核状态"), emptyLabel: t("全部审核状态"), options: "\npending\napproved\nrejected" }, { fieldname: "from_date", permission_field: "transaction_date", fieldtype: "Date", label: t("开始日期") }, { fieldname: "to_date", permission_field: "transaction_date", fieldtype: "Date", label: t("结束日期") }, { fieldname: "product", permission_field: "items", fieldtype: "Link", options: "Item", label: t("品目编码") }, { fieldname: "company", fieldtype: "Link", options: "Company", label: t("公司") }],

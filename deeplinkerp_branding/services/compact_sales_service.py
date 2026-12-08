@@ -33,6 +33,20 @@ def _delivery_source(doc, fields):
 	return {}
 
 
+@frappe.whitelist()
+def orders_with_product(item_code: str):
+	_require_fields("Sales Order", {"items"})
+	_require_fields("Sales Order Item", {"item_code"}, "Sales Order")
+	if not isinstance(item_code, str) or not item_code or len(item_code) > 140:
+		frappe.throw(frappe._("请选择物料编码。"))
+	# Distinct order IDs first: a repeated SKU must not multiply totals or export rows.
+	names = frappe.get_list("Sales Order", filters=[["Sales Order Item", "item_code", "=", item_code]],
+		fields=["name"], distinct=True, order_by="name", limit_page_length=2501, pluck="name")
+	if len(names) > 2500:
+		frappe.throw(frappe._("该物料匹配超过 2500 张订单，请使用销售明细报表。"))
+	return names
+
+
 def _product_companies(docs, fields):
 	"""Read only verified product routing. A stock owner alone is not a manufacturer."""
 	relevant = [doc for doc in docs if doc.company in MEXICO_ORDER_COMPANIES]

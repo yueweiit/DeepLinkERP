@@ -3819,3 +3819,6 @@ ERP 草稿与 MES 用料不一致，未执行操作。,El borrador ERP no coinci
 分厂履约 · 原单暂停,Surtido por fábrica · pedido original en pausa
 查看分厂履约待审原单,Ver pedidos originales pendientes con surtido por fábrica
 生产公司,Empresa de producción
+请打开原单核对,Abra el pedido original para revisarlo
+请选择物料编码。,Seleccione un código de artículo.
+该物料匹配超过 2500 张订单，请使用销售明细报表。,Este artículo supera los 2500 pedidos. Use el informe de ventas detalladas.

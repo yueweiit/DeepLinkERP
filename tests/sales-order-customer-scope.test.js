@@ -27,3 +27,12 @@ test("product routing is escaped and native hold remains visible", () => {
 	assert.match(grid.renderValue("dlp_business_state", {status:"On Hold", custom_delegated_fulfilment:1}, {}), /分厂履约 · 原单暂停/);
 	assert.doesNotMatch(grid.renderValue("dlp_business_state", {status:"On Hold"}, {}), /分厂履约/);
 });
+test("unreadable source fails closed; a SKU restricts parent identities without joining the item table", () => {
+	const args = {filters:[]};
+	const c = {allowed:new Set(["items"]), quick:{product:"A"}, list:{meta:{fields:[{fieldname:"custom_factory_parent"}]}}, productScope:{code:"A",names:["SO-1"]}};
+	assert.deepEqual(grid.transformQuery(args,c).filters, [
+		["Sales Order","name","in",[]], ["Sales Order","name","in",["SO-1"]]
+	]);
+	c.quick.product="B";
+	assert.deepEqual(grid.transformQuery({filters:[]},c).filters.at(-1), ["Sales Order","name","in",[]]);
+});
