@@ -166,5 +166,12 @@ def _resolve(master, order, payload, action, agency, write):
 	posted = bool(frappe.db.exists("Stock Ledger Entry", dict(voucher_type="Delivery Note", voucher_no=dn.name, is_cancelled=0)))
 	if (dn.docstatus == 1) != posted or dn.get("custom_crm_stock_supplement"):
 		conflict(_("库存流水与单据状态不一致，请人工核对。"))
+	if write and not replay:
+		from deeplinkerp_branding.services.sales_shipment_status import record_registration
+
+		# Use the original batch on both orders, never the factory transport key.
+		record_registration(master, {event: dn.total_qty})
+		if order.name != master.name:
+			record_registration(order, {event: dn.total_qty})
 	return dict(header, name=dn.name, status="success" if posted else "draft", docstatus=dn.docstatus,
 		stock_updated=posted, idempotent_replay=replay, supplement_ids=[])
