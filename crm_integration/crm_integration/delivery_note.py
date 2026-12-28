@@ -83,6 +83,8 @@ def create_and_submit_delivery_note_from_crm(payload):
 			sales_order = frappe.get_doc("Sales Order", sales_order.name, for_update=True)
 			credit_delivery_note = get_crm_delivery_note_for_allocation_credit(payload)
 			validate_crm_persisted_source(credit_delivery_note, payload)
+			if credit_delivery_note and str(credit_delivery_note.get("custom_crm_event_id") or "").startswith("register-only:"):
+				throw_crm_shipment_identity_conflict(_("CRM 登记草稿不可通过出库重试自动过账。"))
 			if credit_delivery_note and credit_delivery_note.docstatus == 2:
 				throw_crm_shipment_identity_conflict(_("本 CRM 事件对应的销售出库已取消。"))
 			if not credit_delivery_note or credit_delivery_note.docstatus != 1:
@@ -869,7 +871,7 @@ def get_allocation_qty_by_sales_order_item(allocations):
 	return {key: flt(value, 9) for key, value in quantities.items()}
 
 
-def make_crm_delivery_note(sales_order, payload, allocations):
+def make_crm_delivery_note(sales_order, payload, allocations, *, registration=None):
 	delivery_note = make_delivery_note(
 		sales_order.name,
 		kwargs={"skip_item_mapping": True, "for_reserved_stock": False},
@@ -883,6 +885,11 @@ def make_crm_delivery_note(sales_order, payload, allocations):
 		append_crm_delivery_note_item(delivery_note, sales_order, allocation)
 
 	apply_crm_shipment_header_fields(delivery_note, payload)
+	if registration:
+		delivery_note.flags.crm_register_only = True
+		delivery_note.custom_crm_batch_no = registration["custom_crm_shipment_no"]
+		delivery_note.custom_crm_event_id = "register-only:" + registration["registration_event"]
+		delivery_note.custom_crm_source_organization = registration["registration_org"]
 	delivery_note.run_method("set_missing_values")
 	apply_sales_order_pricing_to_delivery_note(delivery_note, sales_order)
 	delivery_note.run_method("set_po_nos")
@@ -1179,6 +1186,8 @@ def validate_sales_order_process_status(doc, method=None):
 
 
 def validate_sales_order_deliverable_before_submit(doc, method=None):
+	if str(doc.get("custom_crm_event_id") or "").startswith("register-only:"):
+		frappe.throw(_("CRM 登记草稿未启用库存过账。"))
 	if not is_crm_integration_enabled(doc.get("company")):
 		return
 
@@ -1211,6 +1220,8 @@ def preserve_crm_delivery_note_sales_order_pricing(delivery_note):
 
 
 def set_pending_final_payment_before_insert(doc, method=None):
+	if getattr(getattr(doc, "flags", None), "crm_register_only", False):
+		return
 	if not is_crm_integration_enabled(doc.get("company")):
 		return
 
@@ -1224,7 +1235,7 @@ def rollback_pending_final_payment_on_trash(doc, method=None):
 	if not is_crm_integration_enabled(doc.get("company")):
 		return
 
-	if doc.docstatus != 0:
+	if doc.docstatus != 0 or str(doc.get("custom_crm_event_id") or "").startswith("register-only:"):
 		return
 
 	for sales_order in get_linked_sales_orders(doc):
@@ -1494,6 +1505,7 @@ def has_other_draft_delivery_note(sales_order, current_delivery_note):
 		WHERE dni.against_sales_order = %s
 			AND dn.name != %s
 			AND dn.docstatus = 0
+			AND COALESCE(dn.custom_crm_event_id, '') NOT LIKE 'register-only:%%'
 		LIMIT 1
 		""",
 		(sales_order, current_delivery_note),
