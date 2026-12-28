@@ -6,7 +6,7 @@ from frappe.model import get_permitted_fields
 from frappe.utils import strip_html
 
 from deeplinkerp_branding.services.purchase_payment_service import _RecordReader, _record_reader, _read, _require_fields
-from deeplinkerp_branding.services.sales_shipment_status import commercial_orders, dispatch_rows, shipment_states
+from deeplinkerp_branding.services.sales_shipment_status import commercial_orders, crm_progress, dispatch_rows, shipment_states
 
 HEADER_FIELDS = {"company", "customer", "customer_name", "custom_crm_order_no", "custom_odt", "title", "contact_display", "contact_mobile", "contact_email", "transaction_date", "delivery_date", "currency", "grand_total", "party_account_currency", "advance_paid", "custom_process_status", "custom_delegated_fulfilment", "custom_factory_residual", "status", "per_delivered", "docstatus", "custom_remark", "project", "owner", "creation", "modified", "modified_by"}
 ITEM_FIELDS = {"idx", "item_code", "item_name", "custom_specifications", "custom_version", "qty", "uom", "rate", "custom_item_tax_amount", "amount", "delivery_date", "description", "custom_product", "warehouse"}
@@ -142,11 +142,20 @@ def get_sales_worklist():
 	return {"pending": pending_sales_orders(), "dispatch": dispatch_rows(docs, _child_fields())}
 
 
+def _dispatch_details(doc, fields):
+	# The commercial list intentionally excludes factory copies. Only read the opened
+	# order for a factory user, even when its commercial parent is inaccessible.
+	if doc.get("custom_factory_parent"):
+		progress = crm_progress({doc.name: doc}, fields).get(doc.name)
+		return {"dlp_crm_dispatch": progress} if progress else {}
+	return dispatch_rows(commercial_orders([doc.name]), fields).get(doc.name, {})
+
+
 @frappe.whitelist()
 def get_posted_shipment(sales_order: str, with_details: int = 0):
 	doc = _read("Sales Order", sales_order, {"company"})
 	if with_details:
-		return dispatch_rows(commercial_orders([doc.name]), _child_fields()).get(doc.name, {})
+		return _dispatch_details(doc, _child_fields())
 	return shipment_states({doc.name: doc}, _child_fields()).get(doc.name)
 
 
@@ -159,7 +168,7 @@ def get_sales_order_details(sales_order):
 	item_fields = _child_fields()
 	header.update(_delivery_source(doc, item_fields))
 	if doc.docstatus == 1 and {"item_code", "stock_qty"} <= item_fields:
-		header.update(dispatch_rows(commercial_orders([doc.name]), item_fields).get(doc.name, {}))
+		header.update(_dispatch_details(doc, item_fields))
 	items = []
 	producers = _product_companies([doc], item_fields)
 	for item in doc.items if item_fields else []:

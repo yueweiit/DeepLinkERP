@@ -12,7 +12,7 @@
 	const COLUMNS = [
 		["name", "CRM / ERP 订单号", 229], ["customer_name", "客户", 165], ["custom_process_status", "财务审核状态", 145], ["dlp_product", "产品", 170], ["dlp_producer", "生产公司", 140], ["dlp_quantity", "数量", 105], ["grand_total", "ERP 订单金额", 145], ["delivery_date", "预计交付日期", 150], ["transaction_date", "订单日期", 105],
 		["title", "ERP 标题", 170], ["contact_display", "联系人", 160], ["contact_email", "联系人邮箱", 200], ["contact_mobile", "联系电话", 140], ["customer", "ERP 客户编码", 150], ["dlp_sales_person", "业务负责人", 155], ["custom_odt", "ODT", 130], ["custom_remark", "销售备注", 230], ["company", "公司", 180], ["currency", "币种", 70], ["status", "交付状态", 145], ["advance_paid", "ERP 预付款汇总", 150], ["owner", "ERP 创建人", 190], ["creation", "创建时间", 165], ["modified_by", "ERP 更新人", 190], ["modified", "更新时间", 165], ["per_delivered", "已交付", 85], ["per_billed", "已开票", 85], ["project", "项目", 130],
-		["dlp_dispatched_at", labelFor("出库时间"), 168], ["dlp_business_state", "业务状态", 151], ["dlp_receipts", "关联收款记录", 290], ["dlp_sync", "财务确认 / 同步", 200], ["dlp_last_confirmation", "最近确认人 / 时间", 235], ["dlp_actions", "操作", 110],
+		["dlp_dispatched_at", labelFor("CRM 出库"), 178], ["dlp_business_state", "业务状态", 151], ["dlp_receipts", "关联收款记录", 290], ["dlp_sync", "财务确认 / 同步", 200], ["dlp_last_confirmation", "最近确认人 / 时间", 235], ["dlp_actions", "操作", 110],
 	].map(([fieldname, label, width]) => ({ fieldname, label, width }));
 	const presets = {
 		main: ["name", "customer_name", "dlp_product", "dlp_producer", "delivery_date", "dlp_dispatched_at", "grand_total", "dlp_business_state", "dlp_actions"],
@@ -109,8 +109,14 @@
 		const tr = formatters.translate || t;
 		if (field === "advance_paid") return prepayment(doc);
 		if (field === "name") return esc(doc.custom_crm_order_no || doc.name);
-		if (field === "dlp_dispatched_at") return doc.dlp_dispatched_at
-			? `<time title="${esc(doc.dlp_dispatch_source)} · ${esc(doc.dlp_dispatched_at)}">${doc.dlp_backfilled ? esc(labelFor("补录")) + " " + esc(doc.dlp_dispatched_at.slice(0, 10)) : esc(doc.dlp_dispatched_at)}</time>` : "—";
+		if (field === "dlp_dispatched_at") {
+			const progress = salesStatus.crmDispatchText?.(doc, true);
+			const stamp = doc.dlp_dispatched_at;
+			const time = stamp ? `<time title="${esc(doc.dlp_dispatch_source)} · ${esc(stamp)}">${doc.dlp_backfilled ? esc(labelFor("补录")) + " " + esc(stamp.slice(0, 10)) : esc(stamp)}</time>` : "";
+			if (!progress) return time || "—";
+			return `<span title="${esc(salesStatus.crmDispatchText(doc))}">${esc(progress)}</span>` +
+				(time ? `<small class="d-block text-muted">${time}</small>` : "");
+		}
 		if (field === "dlp_business_state") {
 			const { label, tone } = salesStatus.businessState(doc);
 			const progress = salesStatus.progressText?.(doc);

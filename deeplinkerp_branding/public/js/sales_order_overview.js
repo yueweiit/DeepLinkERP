@@ -32,7 +32,8 @@
 		const hint = salesStatus.deliveryHint(doc, options.today, t);
 		const submitted = doc.docstatus === 1;
 		const progress = salesStatus.progressText?.(doc);
-		const delivered = doc.dlp_posted_shipment === "full" ? 100
+		const crm = doc.dlp_crm_dispatch;
+		const delivered = crm?.total ? 100 * crm.qty / crm.total : doc.dlp_posted_shipment === "full" ? 100
 			: doc.dlp_shipped_qty && doc.dlp_order_qty ? 100 * doc.dlp_shipped_qty / doc.dlp_order_qty : doc.per_delivered;
 		return {
 			title: doc.customer_name || doc.customer,
@@ -50,7 +51,7 @@
 				submitted || received ? { label: "已收预付", html: esc(money(received, currency)) } : null,
 				submitted ? { label: "待收金额", html: esc(money(Math.max(total - received, 0), currency)), tone: total - received > 0.005 ? "due" : "" } : null,
 				{ label: "交付日期", html: `${esc(doc.delivery_date ? date(doc.delivery_date) : "—")}${hint ? `<small class="dlp-sales-due dlp-sales-tone-${hint.tone}">${esc(hint.label)}</small>` : ""}` },
-				submitted ? { label: "交付 / 开票", html: progressHTML(delivered, `${esc(t("开票"))} ${engine.percent(doc.per_billed)}`, true) } : null,
+				submitted ? { label: crm?.total ? salesStatus.worklistLabel("CRM 出库") : "交付 / 开票", html: progressHTML(delivered, `${esc(t("开票"))} ${engine.percent(doc.per_billed)}`, true) } : null,
 			],
 			remark: doc.custom_remark,
 		};

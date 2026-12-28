@@ -14,6 +14,8 @@
 	const TERMINAL = ["Draft", "Cancelled", "Closed", "On Hold", "Completed"];
 	const DUE_SOON_DAYS = 3;
 	const spanish = {
+		"CRM 出库": "Salida CRM", "未出库": "Sin salida", "部分出库": "Parcial", "已全部出库": "Completa",
+		"出库待核对": "Por verificar",
 		"待我处理": "Pendientes para mí", "待处理": "Pendiente", "进行中": "En curso",
 		"已出库待付款": "Enviado · pago pendiente", "已出库待核对": "Enviado · por verificar",
 		"出库时间": "Fecha y hora de salida", "已完成": "Completado", "出库来源": "Origen de salida",
@@ -42,16 +44,28 @@
 	const financialTone = value => financialTones[financialGroup(value)] || "muted";
 	const productionLabels = {started: "生产中", partial: "部分完工", received: "已完工待出库", report_partial: "部分报工", reported: "已报工待入库"};
 
+	const qty = value => Number(value).toLocaleString("en-US", {maximumFractionDigits: 6});
+	function crmDispatchText(doc, compact = false) {
+		const row = doc.dlp_crm_dispatch;
+		if (!row) return "";
+		const label = worklistLabel({none: "未出库", partial: "部分出库", full: "已全部出库"}[row.state] || "出库待核对");
+		if (row.state === "review" || !row.total) return label;
+		const ratio = 100 * row.qty / row.total;
+		const percent = ratio > 0 && ratio < 0.01 ? "<0.01" : ratio > 99.99 && ratio < 100 ? ">99.99" : Number(ratio.toFixed(2));
+		return label + " " + percent + "%" + (compact ? "" : " · " + qty(row.qty) + " / " + qty(row.total));
+	}
+
 	function progressText(doc) {
-		if (!doc.dlp_posted_shipment && !doc.dlp_review && doc.docstatus === 1 && !Number(doc.per_delivered)
+		if (!doc.dlp_crm_dispatch && !doc.dlp_posted_shipment && !doc.dlp_review && doc.docstatus === 1 && !Number(doc.per_delivered)
 			&& doc.custom_process_status === "Pending Production") {
 			if (!doc.dlp_production) return worklistLabel("仅确认已放行，未核实报工或出库。");
 			if (doc.dlp_production === "started") return worklistLabel("已有生产记录，尚未核实成品入库。");
 		}
 		const parts = [];
 		if (doc.dlp_review === "historical") parts.push(worklistLabel("业务确认已完成，出库记录不全，收款另核。"));
-		const qty = value => Number(value).toLocaleString("en-US", {maximumFractionDigits: 6});
-		if (doc.dlp_shipped_qty && doc.dlp_order_qty)
+		if (doc.dlp_crm_dispatch)
+			parts.push(worklistLabel("CRM 出库") + " · " + crmDispatchText(doc));
+		else if (doc.dlp_shipped_qty && doc.dlp_order_qty)
 			parts.push(worklistLabel("已出库数量") + " " + qty(doc.dlp_shipped_qty) + " / " + qty(doc.dlp_order_qty));
 		if (doc.dlp_target_qty) {
 			for (const [label, value] of [["成品入库", doc.dlp_finished_qty], ["组装报工", doc.dlp_reported_qty]]) {
@@ -107,7 +121,7 @@
 	}
 
 	function awaitingDelivery(doc) {
-		if (doc.dlp_posted_shipment === "full" || doc.dlp_review) return false;
+		if (doc.dlp_posted_shipment === "full" || doc.dlp_crm_dispatch?.state === "full" || doc.dlp_review) return false;
 		return doc.docstatus !== 2 && !TERMINAL.includes(doc.status) && !(Number(doc.per_delivered) >= 100) && doc.custom_process_status !== "Rejected";
 	}
 
@@ -124,5 +138,5 @@
 		return { tone: "warning", days, label: translate("{0} 天后到期").replace("{0}", days), short: translate("{0}天后").replace("{0}", days) };
 	}
 
-	return { worklistLabel, progressText, financialGroups, financialLabels, statusLabels, orderStatusLabels, financialGroup, financialLabel, financialTone, businessState, daysUntil, deliveryHint, dateHint, awaitingDelivery, today, DUE_SOON_DAYS };
+	return { worklistLabel, crmDispatchText, progressText, financialGroups, financialLabels, statusLabels, orderStatusLabels, financialGroup, financialLabel, financialTone, businessState, daysUntil, deliveryHint, dateHint, awaitingDelivery, today, DUE_SOON_DAYS };
 });

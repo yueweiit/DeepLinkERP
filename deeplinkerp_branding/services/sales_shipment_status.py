@@ -1,4 +1,4 @@
-"""Read-only dispatch evidence for visible commercial orders and their historical factory orders."""
+"""Independent CRM dispatch evidence for authorized commercial orders and factory copies."""
 import json
 from collections import defaultdict
 from decimal import Decimal
@@ -165,23 +165,91 @@ def dispatch_signature(order):
 	return hashlib.sha256(json.dumps(identity).encode()).hexdigest()
 
 
-def crm_history(docs):
-	return _history(docs, "CRM", CRM_DISPATCH)
+def crm_history(docs, stale=None):
+	return dict(_signed_logs(docs, "CRM", CRM_DISPATCH, stale))
 
 
 def _history(docs, source, event):
+	# Summary logs are cumulative. Keep the latest matching one per order.
+	return dict(_signed_logs(docs, source, event))
+
+
+def _signed_logs(docs, source, event, stale=None):
 	# Only project verified facts onto orders already visible to the caller.
 	if not docs or source.lower() + "_integration" not in frappe.get_installed_apps():
-		return {}
-	history = {}
+		return
+	signatures = {}
 	for log in frappe.get_all(source + " Integration Log", filters={
 		"event": event, "status": "Success", "direction": "Outbound", "source": source,
 		"reference_doctype": "Sales Order", "reference_name": ["in", list(docs)],
 	}, fields=["reference_name", "response_payload"], order_by="creation asc, name asc", limit_page_length=0):
 		record = json.loads(log.response_payload)
-		if record.get("signature") == dispatch_signature(docs[log.reference_name]):
-			history[log.reference_name] = record
-	return history
+		name = log.reference_name
+		if name not in signatures:
+			signatures[name] = dispatch_signature(docs[name])
+		if record.get("signature") == signatures[name]:
+			yield name, record
+		elif stale is not None:
+			stale.add(name)
+
+
+REGISTRATION = "Sales Outbound Registration"
+
+
+def record_registration(order, batches):
+	"""Called inside the locked CRM draft transaction. No Sales Order save or posting."""
+	from crm_integration.crm_integration.integration_log import create_crm_log
+
+	if not batches or not all(batch and Decimal(str(qty)) > 0 for batch, qty in batches.items()):
+		raise ValueError("Missing CRM shipment batch or quantity")
+	record = {"signature": dispatch_signature(order), "batches": {k: str(q) for k, q in batches.items()}}
+	if not create_crm_log("Outbound", REGISTRATION, reference_doctype="Sales Order",
+		reference_name=order.name, source="CRM", response_payload=record, http_status_code=200):
+		raise RuntimeError("Could not record sales order dispatch progress")
+
+
+def crm_progress(docs, item_fields, history=None, stale=None):
+	"""Only project quantities on permission-checked orders. Never feed payment or stock rules."""
+	if not docs or not {"item_code", "qty", "custom_crm_order_item_id"} <= item_fields:
+		return {}
+	stale = set() if stale is None else stale
+	if history is None:
+		history = crm_history(docs, stale)
+	registered = defaultdict(dict)
+	conflicts = stale.difference(history)
+	for name, signed in _signed_logs(docs, "CRM", REGISTRATION, conflicts):
+		for key, value in signed["batches"].items():
+			qty = Decimal(value)
+			if registered[name].setdefault(key, qty) != qty:
+				conflicts.add(name)
+	result = {}
+	for name, doc in docs.items():
+		if doc.get("docstatus") != 1 or doc.get("custom_process_status") in ("Rejected", "Cancelled"):
+			continue
+		previous = history.get(name) or {}
+		if name in conflicts:
+			result[name] = {"state": "review"}
+			continue
+		current = registered.get(name, {})
+		if not previous and not current:
+			continue  # A CRM order number alone does not establish zero shipments.
+		total = sum(Decimal(str(item.qty)) for item in doc.get("items"))
+		if total <= 0:
+			continue
+		# Scheduled CRM reconciliation also sees registered batches. Count their union only.
+		known = set(previous.get("batches", []))
+		sent = Decimal(previous.get("quantity", "0"))
+		overlap = sum(q for batch, q in current.items() if batch in known)
+		if known and (overlap > sent or (known <= current.keys() and overlap != sent)):
+			result[name] = {"state": "review"}
+			continue
+		sent += sum(current.values()) - overlap
+		if sent < 0 or sent > total:
+			result[name] = {"state": "review"}
+			continue
+		result[name] = {"state": "full" if sent == total else "partial" if sent else "none",
+			"qty": float(sent), "total": float(total)}
+	return result
 
 
 def _settled(docs):
@@ -264,13 +332,17 @@ def _order_progress(docs):
 def dispatch_rows(docs, item_fields):
 	posted_at, batches, quantities = {}, defaultdict(set), {}
 	states = shipment_states(docs, item_fields, posted_at, batches, quantities)
-	history = crm_history(docs)
+	stale = set()
+	history = crm_history(docs, stale)
+	progress = crm_progress(docs, item_fields, history, stale)
 	cleared = _settled(docs)
 	out = _order_progress(docs) if {"stock_qty", "item_code"} <= item_fields else {}
 	for name, doc in docs.items():
 		if doc.get("docstatus") != 1 or doc.get("custom_process_status") in ("Rejected", "Cancelled"):
 			out.pop(name, None)
 			continue
+		if name in progress:
+			out.setdefault(name, {})["dlp_crm_dispatch"] = progress[name]
 		state = states.get(name)
 		stamp = posted_at.get(name)
 		source = "ERP"
