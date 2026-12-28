@@ -7,14 +7,15 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function (root, engine, salesStatus) {
 	"use strict";
 	const API = "deeplinkerp_branding.services.compact_sales_service.";
+	const labelFor = salesStatus.worklistLabel || (text => root.__?.(text) || text);
 	const { financialGroups, financialLabels, financialGroup, financialLabel, statusLabels, orderStatusLabels } = salesStatus;
 	const COLUMNS = [
-		["name", "CRM / ERP 订单号", 190], ["customer_name", "客户", 165], ["custom_process_status", "财务审核状态", 145], ["dlp_product", "产品", 170], ["dlp_quantity", "数量", 105], ["grand_total", "ERP 订单金额", 145], ["delivery_date", "预计交付日期", 150], ["transaction_date", "订单日期", 105],
+		["name", "CRM / ERP 订单号", 229], ["customer_name", "客户", 165], ["custom_process_status", "财务审核状态", 145], ["dlp_product", "产品", 170], ["dlp_producer", "生产公司", 140], ["dlp_quantity", "数量", 105], ["grand_total", "ERP 订单金额", 145], ["delivery_date", "预计交付日期", 150], ["transaction_date", "订单日期", 105],
 		["title", "ERP 标题", 170], ["contact_display", "联系人", 160], ["contact_email", "联系人邮箱", 200], ["contact_mobile", "联系电话", 140], ["customer", "ERP 客户编码", 150], ["dlp_sales_person", "业务负责人", 155], ["custom_odt", "ODT", 130], ["custom_remark", "销售备注", 230], ["company", "公司", 180], ["currency", "币种", 70], ["status", "交付状态", 145], ["advance_paid", "ERP 预付款汇总", 150], ["owner", "ERP 创建人", 190], ["creation", "创建时间", 165], ["modified_by", "ERP 更新人", 190], ["modified", "更新时间", 165], ["per_delivered", "已交付", 85], ["per_billed", "已开票", 85], ["project", "项目", 130],
-		["dlp_business_state", "业务状态", 125], ["dlp_receipts", "关联收款记录", 290], ["dlp_sync", "财务确认 / 同步", 200], ["dlp_last_confirmation", "最近确认人 / 时间", 235], ["dlp_actions", "操作", 110],
+		["dlp_dispatched_at", labelFor("出库时间"), 168], ["dlp_business_state", "业务状态", 151], ["dlp_receipts", "关联收款记录", 290], ["dlp_sync", "财务确认 / 同步", 200], ["dlp_last_confirmation", "最近确认人 / 时间", 235], ["dlp_actions", "操作", 110],
 	].map(([fieldname, label, width]) => ({ fieldname, label, width }));
 	const presets = {
-		main: ["name", "customer_name", "dlp_product", "delivery_date", "grand_total", "dlp_business_state", "dlp_actions"],
+		main: ["name", "customer_name", "dlp_product", "dlp_producer", "delivery_date", "dlp_dispatched_at", "grand_total", "dlp_business_state", "dlp_actions"],
 		middle: ["name", "title", "contact_display", "dlp_sales_person", "customer", "transaction_date", "delivery_date", "custom_remark", "dlp_actions"],
 		tail: ["name", "custom_odt", "status", "per_delivered", "owner", "creation", "modified_by", "modified", "dlp_actions"],
 		finance: ["name", "customer_name", "advance_paid", "custom_process_status", "grand_total", "dlp_receipts", "dlp_last_confirmation", "dlp_actions"],
@@ -23,7 +24,6 @@
 	const primaryItemFields = new Set(["idx", "item_code", "item_name", "custom_specifications", "qty", "uom", "rate", "amount"]);
 	const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
 	const t = (value, args = []) => String((root.__ || (text => text))(value)).replace(/\{(\d+)\}/g, (_, i) => args[i] ?? "");
-	const state = value => t(statusLabels[value] || value || "—");
 	const money = (value, currency) => value === undefined || value === null ? "—" : `${Number(value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${esc(currency || "")}`;
 	const prepayment = header => header.party_account_currency && header.advance_paid !== "" && Number.isFinite(Number(header.advance_paid)) ? money(header.advance_paid, header.party_account_currency) : "—";
 	const call = async (method, args) => (await root.frappe.call({ method: API + method, args })).message;
@@ -60,11 +60,13 @@
 		return `<div class="dlp-sales-items-scroll"><table class="table dlp-sales-items dlp-sales-items-inline"><thead><tr>${fields.map(field => `<th data-fieldname="${field}"${numeric.has(field) ? ' class="dlp-sales-item-number"' : ""}>${esc(t(itemLabels[field] || field))}</th>`).join("")}</tr></thead><tbody>${items.map(item => `<tr>${fields.map(field => `<td data-fieldname="${field}" title="${esc(item[field] ?? "")}"${numeric.has(field) ? ' class="dlp-sales-item-number"' : ""}>${cell(field, item)}</td>`).join("")}</tr>`).join("")}</tbody>${items.length > 1 ? `<tfoot><tr>${footer}</tr></tfoot>` : ""}</table></div>`;
 	}
 	function detailsHTML(detail) {
-		const header = detail.header;
-		const fields = [["custom_crm_order_no", "CRM 订单号"], ["name", "ERP 订单号"], ["customer_name", "客户"], ["customer", "ERP 客户编码"], ["title", "ERP 标题"], ["contact_display", "联系人"], ["contact_email", "联系人邮箱"], ["contact_mobile", "联系电话"], ["transaction_date", "订单日期"], ["delivery_date", "预计交付日期"], ["company", "公司"], ["custom_process_status", "ERP 业务状态"], ["grand_total", "ERP 订单金额"], ["advance_paid", "ERP 预付款汇总"], ["custom_odt", "ODT"], ["custom_remark", "销售备注"], ["owner", "ERP 创建人"], ["creation", "创建时间"], ["modified_by", "ERP 更新人"], ["modified", "更新时间"]].filter(([field]) => Object.hasOwn(header, field));
+		const header = {...detail.header};
+		const progress = salesStatus.progressText?.(header);
+		if (progress) header.dlp_progress = progress;
+		const fields = [["custom_crm_order_no", "CRM 订单号"], ["name", "ERP 订单号"], ["customer_name", "客户"], ["customer", "ERP 客户编码"], ["title", "ERP 标题"], ["contact_display", "联系人"], ["contact_email", "联系人邮箱"], ["contact_mobile", "联系电话"], ["transaction_date", "订单日期"], ["delivery_date", "预计交付日期"], ["dlp_progress", labelFor("履约进度")], ["dlp_dispatched_at", labelFor(header.dlp_backfilled ? "补录时间" : "出库时间")], ["dlp_dispatch_source", labelFor("出库来源")], ["company", "公司"], ["custom_process_status", "ERP 业务状态"], ["grand_total", "ERP 订单金额"], ["advance_paid", "ERP 预付款汇总"], ["custom_odt", "ODT"], ["custom_remark", "销售备注"], ["owner", "ERP 创建人"], ["creation", "创建时间"], ["modified_by", "ERP 更新人"], ["modified", "更新时间"]].filter(([field]) => Object.hasOwn(header, field));
 		const addIcon = root.frappe?.utils?.icon?.("add", "sm") || "";
 		const paymentButton = detail.can_create_payment_entry ? `<button type="button" class="btn btn-primary btn-sm dlp-sales-payment-new">${addIcon}${esc(t("新增收款"))}</button>` : "";
-		return `<div class="dlp-sales-detail-layout"><section><h4>${esc(t("订单基本信息"))}</h4><dl>${fields.map(([field, label]) => `<dt>${esc(t(label))}</dt><dd data-sales-field="${esc(field)}">${field === "custom_process_status" ? esc(state(header[field])) : field === "advance_paid" ? prepayment(header) : field === "grand_total" ? money(header[field], header.currency) : esc(header[field] || "—")}</dd>`).join("")}</dl>${Object.hasOwn(header, "advance_paid") ? `<p class="text-muted">${esc(t("预付款为 ERP 订单汇总；草稿收款不代表已到账，未录入的收款请向财务核对。"))}</p>` : ""}<p class="text-muted">${esc(t("显示 ERP 已同步字段；负责人来自销售团队，创建人是 ERP 账户。"))}</p><a class="btn btn-default btn-sm" href="/desk/sales-order/${encodeURIComponent(header.name)}">${esc(t(detail.can_edit ? "打开原生订单编辑" : "打开原生订单"))}</a></section><section><div class="dlp-sales-detail-heading"><h4>${esc(t("订单产品明细"))}</h4><button class="btn btn-default btn-sm dlp-sales-all-items" aria-expanded="false">${esc(t("显示全部明细字段"))}</button></div>${itemTable(detail, false)}<div class="dlp-sales-receipts"><div class="dlp-sales-detail-heading"><h4>${esc(t("收款与预付"))}</h4>${paymentButton}</div><div class="dlp-sales-receipts-body" role="status">${esc(t("正在读取关联收款记录…"))}</div><p class="dlp-sales-receipt-notice text-success" role="status"></p><div class="dlp-sales-receipt-editor" hidden></div>${header.grand_total === 0 ? `<p class="text-warning">${esc(t("订单金额为 0，请先核实销售价格后再分配预付款。"))}</p>` : ""}</div><h4>${esc(t("订单附件"))}</h4>${(detail.attachments || []).filter(file => /^\/(private\/)?files\//.test(file.file_url)).map(file => `<p><a target="_blank" rel="noopener" href="${esc(file.file_url)}">${esc(file.file_name)}</a></p>`).join("") || `<p class="text-muted">${esc(t("没有可见附件"))}</p>`}<p class="text-muted">${esc(t("预计交付日期沿用 ERP 交期；CRM 未同步的源字段不作推断。"))}</p></section></div>`;
+		return `<div class="dlp-sales-detail-layout"><section><h4>${esc(t("订单基本信息"))}</h4><dl>${fields.map(([field, label]) => `<dt>${esc(t(label))}</dt><dd data-sales-field="${esc(field)}">${field === "custom_process_status" ? esc(t(salesStatus.businessState(header).label)) : field === "advance_paid" ? prepayment(header) : field === "grand_total" ? money(header[field], header.currency) : esc(header[field] || "—")}</dd>`).join("")}</dl>${Object.hasOwn(header, "advance_paid") ? `<p class="text-muted">${esc(t("预付款为 ERP 订单汇总；草稿收款不代表已到账，未录入的收款请向财务核对。"))}</p>` : ""}<p class="text-muted">${esc(t("显示 ERP 已同步字段；负责人来自销售团队，创建人是 ERP 账户。"))}</p><a class="btn btn-default btn-sm" href="/desk/sales-order/${encodeURIComponent(header.name)}">${esc(t(detail.can_edit ? "打开原生订单编辑" : "打开原生订单"))}</a></section><section><div class="dlp-sales-detail-heading"><h4>${esc(t("订单产品明细"))}</h4><button class="btn btn-default btn-sm dlp-sales-all-items" aria-expanded="false">${esc(t("显示全部明细字段"))}</button></div>${itemTable(detail, false)}<div class="dlp-sales-receipts"><div class="dlp-sales-detail-heading"><h4>${esc(t("收款与预付"))}</h4>${paymentButton}</div><div class="dlp-sales-receipts-body" role="status">${esc(t("正在读取关联收款记录…"))}</div><p class="dlp-sales-receipt-notice text-success" role="status"></p><div class="dlp-sales-receipt-editor" hidden></div>${header.grand_total === 0 ? `<p class="text-warning">${esc(t("订单金额为 0，请先核实销售价格后再分配预付款。"))}</p>` : ""}</div><h4>${esc(t("订单附件"))}</h4>${(detail.attachments || []).filter(file => /^\/(private\/)?files\//.test(file.file_url)).map(file => `<p><a target="_blank" rel="noopener" href="${esc(file.file_url)}">${esc(file.file_name)}</a></p>`).join("") || `<p class="text-muted">${esc(t("没有可见附件"))}</p>`}<p class="text-muted">${esc(t("预计交付日期沿用 ERP 交期；CRM 未同步的源字段不作推断。"))}</p></section></div>`;
 	}
 	function receiptsHTML(review, actions = {}) {
 		if (!Array.isArray(review?.receipts)) return esc(t("收款记录不可用，请打开原生订单核对。"));
@@ -100,13 +102,20 @@
 			button.prop("disabled", false);
 		}
 	}
+	function systemHold(doc) {
+		return doc.docstatus === 1 && doc.status === "On Hold" && Number(doc.custom_delegated_fulfilment) === 1 && [0, "0", false].includes(doc.custom_factory_residual);
+	}
 	function renderValue(field, doc, formatters) {
 		const tr = formatters.translate || t;
 		if (field === "advance_paid") return prepayment(doc);
 		if (field === "name") return esc(doc.custom_crm_order_no || doc.name);
+		if (field === "dlp_dispatched_at") return doc.dlp_dispatched_at
+			? `<time title="${esc(doc.dlp_dispatch_source)} · ${esc(doc.dlp_dispatched_at)}">${doc.dlp_backfilled ? esc(labelFor("补录")) + " " + esc(doc.dlp_dispatched_at.slice(0, 10)) : esc(doc.dlp_dispatched_at)}</time>` : "—";
 		if (field === "dlp_business_state") {
 			const { label, tone } = salesStatus.businessState(doc);
-			return `<span class="dlp-sales-state dlp-sales-tone-${tone}">${esc(tr(label))}</span>`;
+			const progress = salesStatus.progressText?.(doc);
+			const title = progress ? ` title="${esc(progress)}"` : "";
+			return `<span class="dlp-sales-state dlp-sales-tone-${tone}"${title}>${esc(tr(label))}</span>` + (root.DLPSalesReview?.summary(doc.dlp_review_notice) || "");
 		}
 		if (field === "delivery_date") {
 			const hint = salesStatus.deliveryHint(doc, undefined, tr);
@@ -114,8 +123,12 @@
 			const date = formatters.date ? formatters.date(doc.delivery_date) : doc.delivery_date;
 			return `${esc(date)}<small class="dlp-sales-due dlp-sales-tone-${hint.tone}" title="${esc(hint.label)}">${esc(hint.short)}</small>`;
 		}
-		if (field === "custom_process_status") return `<span class="dlp-sales-state dlp-sales-financial-${financialGroup(doc[field]) || "unknown"}">${esc(tr(financialLabel(doc[field])))}</span>`;
+		if (field === "custom_process_status") {
+			if (doc.status === "On Hold" && !systemHold(doc)) return `<span class="dlp-sales-state dlp-sales-tone-warning">${esc(tr("已暂停"))}</span>` + (root.DLPSalesReview?.summary(doc.dlp_review_notice) || "");
+			return `<span class="dlp-sales-state dlp-sales-financial-${financialGroup(doc[field]) || "unknown"}">${esc(tr(financialLabel(doc[field])))}</span>` + (root.DLPSalesReview?.summary(doc.dlp_review_notice) || "");
+		}
 		if (field === "status") return `<span class="dlp-sales-state">${esc(tr(orderStatusLabels[doc[field]] || doc[field] || "—"))}</span>`;
+		if (field === "dlp_producer") return esc(doc.dlp_producers?.join(" / ") || "—");
 		if (field === "dlp_product") return esc(doc.dlp_product || "—") + (doc.dlp_item_count > 1 ? `<small> · ${doc.dlp_item_count} ${esc(tr("项"))}</small>` : "");
 		if (field === "dlp_quantity") return doc.dlp_quantity == null ? "—" : esc(doc.dlp_quantity);
 		if (field === "dlp_actions") return `<button type="button" class="btn btn-default btn-xs dlp-sales-detail" data-name="${esc(doc.name)}">${esc(tr("收款与预付"))}</button>`;
@@ -136,17 +149,58 @@
 		if (doc.dlp_finance?.sync_error?.message) return doc.dlp_finance.sync_error.message;
 		return doc.dlp_finance?.sync_status === "Failed" || doc.dlp_finance?.last_confirmation?.status === "Failed" ? "CRM/MES 同步失败" : "";
 	}
+	function scopeFor(worklist) {
+		const pending = new Set(worklist.pending);
+		const groups = { complete: [], pending: [], archived: [], inactive: [] };
+		for (const [name, row] of Object.entries(worklist.dispatch)) {
+			if (["test", "historical"].includes(row.dlp_review) && !pending.has(name)) {
+				groups[row.dlp_review === "test" ? "archived" : "complete"].push(name);
+				groups.inactive.push(name);
+				continue;
+			}
+			if (row.dlp_posted_shipment !== "full") continue;
+			if (row.dlp_settlement === "complete") groups.complete.push(name);
+			if (row.dlp_settlement === "pending") groups.pending.push(name);
+			if (row.dlp_settlement !== "unknown") groups.inactive.push(name);
+		}
+		return { pending, groups, dispatch: worklist.dispatch };
+	}
+	function updateScope(controller, worklist) {
+		const scope = controller.salesScope = worklist ? scopeFor(worklist) : null;
+		const badge = controller.$salesViewbar?.find(".dlp-sales-badge");
+		badge?.text(scope?.pending.size || "");
+		const notices = { pending: "待付款表示系统尚无足额结清记录。", archived: "测试单仅从进行中移出，不影响库存和原始凭证。" };
+		const notice = !scope ? "出库进度暂时无法核对，请刷新重试。" : notices[controller.salesView];
+		if (controller.salesView !== "finance" || !scope) controller.$salesNotice?.text(notice ? labelFor(notice) : "");
+	}
 	function transformQuery(args, controller) {
+		const { salesScope: scope, salesView: view } = controller;
+		if (view === "active") {
+			args.filters.push(["Sales Order", "docstatus", "!=", 2], ["Sales Order", "status", "not in", ["Closed", "Cancelled", "Completed"]]);
+			if (scope?.groups.inactive.length) args.filters.push(["Sales Order", "name", "not in", scope.groups.inactive]);
+		} else if (["pending", "complete", "archived"].includes(view)) {
+			args.filters.push(["Sales Order", "name", "in", scope?.groups[view] || []]);
+		} else if (view === "finance" && controller.salesScope !== undefined) {
+			args.filters.push(["Sales Order", "name", "in", [...(scope?.pending || [])]]);
+		}
 		if (controller.salesView === "finance" && ["approved", "rejected"].includes(controller.quick.financial_status) && controller.allowed.has("custom_process_status")) switchView(controller, "all");
 		if (controller.salesView === "mine" && controller.allowed.has("owner")) args.filters.push(["Sales Order", "owner", "=", root.frappe.session.user]);
+		if (controller.allowed.has("custom_factory_parent"))
+			args.filters.push(["Sales Order", "custom_factory_parent", "is", "not set"]);
+		else if (controller.list?.meta?.fields?.some(field => field.fieldname === "custom_factory_parent"))
+			args.filters.push(["Sales Order", "name", "in", []]);
 		if (controller.salesView === "finance") {
 			if (!controller.allowed.has("custom_process_status")) { args.filters.push(["Sales Order", "name", "in", []]); controller.$salesNotice?.text(t("无权查看财务审核状态，请联系管理员。")); }
-			else args.filters.push(["Sales Order", "custom_process_status", "in", financialGroups.pending], ["Sales Order", "docstatus", "=", 1], ["Sales Order", "status", "not in", ["Closed", "Cancelled", "Stopped", "On Hold"]]);
+			else {
+				args.filters.push(["Sales Order", "custom_process_status", "in", financialGroups.pending], ["Sales Order", "docstatus", "=", 1]);
+				args.filters.push(["Sales Order", "status", "not in", ["Closed", "Cancelled", "Stopped"]]);
+			}
 		}
 		if (controller.quick.financial_status && financialGroups[controller.quick.financial_status]) {
 			args.filters.push(controller.allowed.has("custom_process_status") ? ["Sales Order", "custom_process_status", "in", financialGroups[controller.quick.financial_status]] : ["Sales Order", "name", "in", []]);
 		}
-		if (controller.quick.product && controller.allowed.has("items")) args.filters.push(["Sales Order Item", "item_code", "=", controller.quick.product]);
+		if (controller.quick.product)
+			args.filters.push(["Sales Order", "name", "in", controller.productScope?.code === controller.quick.product ? controller.productScope.names : []]);
 		return args;
 	}
 	function switchView(controller, view) {
@@ -173,7 +227,7 @@
 		try {
 			const details = await call("get_sales_display_details", { sales_orders: names });
 			if (generation !== controller.requestId || !salesListActive(controller)) return;
-			controller.list.data.forEach(row => Object.assign(row, details[row.name] || {}));
+			controller.list.data.forEach(row => Object.assign(row, details[row.name] || {}, controller.salesScope?.dispatch[row.name] || {}));
 			if (controller.salesView === "finance" || controller.preferences?.columns.some(field => ["dlp_receipts", "dlp_sync", "dlp_last_confirmation"].includes(field))) {
 				const finance = [];
 				for (let start = 0; start < names.length; start += 100) { const response = await root.frappe.call({ method: "crm_integration.crm_integration.finance_release.get_finance_release_review", args: { sales_orders: names.slice(start, start + 100) } }); if (generation !== controller.requestId || !salesListActive(controller)) return; finance.push(...response.message.orders); }
@@ -188,7 +242,17 @@
 		}
 	}
 	function migratePreferences(value, allowed) {
+		if (Array.isArray(value?.columns) && (value.version || 0) < 6 && allowed.has("dlp_producer") && value.columns.includes("dlp_product") && !value.columns.includes("dlp_producer")) {
+			const columns = [...value.columns];
+			columns.splice(columns.indexOf("dlp_product") + 1, 0, "dlp_producer");
+			value = { ...value, columns };
+		}
 		if (value?.version === 4 && Array.isArray(value.columns) && value.columns.join("|") === presets.finance.filter(field => allowed.has(field)).join("|")) return { ...value, columns: presets.main };
+		if (value?.version < 7 && allowed.has("dlp_dispatched_at") && value.columns?.includes("delivery_date") && !value.columns.includes("dlp_dispatched_at")) {
+			const columns = [...value.columns];
+			columns.splice(columns.indexOf("delivery_date") + 1, 0, "dlp_dispatched_at");
+			value = { ...value, columns };
+		}
 		if (!Array.isArray(value?.columns) || value.version >= 4) return value;
 		const columns = value.version === 3 ? [...value.columns] : value.columns.filter(field => field !== "status");
 		if (value.version !== 3 && allowed.has("custom_process_status") && !columns.includes("custom_process_status")) columns.splice(Math.max(columns.indexOf("customer_name") + 1, 1), 0, "custom_process_status");
@@ -240,6 +304,11 @@
 		if (!salesListActive(controller)) { invalidateReleaseSelection(controller, t("未选择订单")); return Promise.resolve(); }
 		const selected = controller.list.get_checked_items?.() || [];
 		const names = [...new Set(selected.map(row => typeof row === "string" ? row : row.name).filter(Boolean))];
+		if (controller.productPending || (controller.quick?.product && (!controller.productScope ||
+			controller.productScope.code !== controller.quick.product || names.some(name => !controller.productScope.names.includes(name))))) {
+			invalidateReleaseSelection(controller);
+			return Promise.resolve();
+		}
 		const key = releaseSelectionKey(controller);
 		if (!force && controller.salesReleaseKey === key) return controller.salesReleasePromise || Promise.resolve();
 		controller.salesReleaseKey = key;
@@ -301,11 +370,71 @@
 		});
 	}
 	function mountControls(controller) {
-		controller.salesView = "all"; controller.salesExpanded = new Map();
+		controller.salesView = "active"; controller.salesExpanded = new Map();
+		const bulkAction = controller.list.call_for_selected_items;
+		if (bulkAction) controller.list.call_for_selected_items = function (method, ...args) {
+			// Finance checkboxes approve production; they must not close or reopen the selected orders.
+			if (controller.salesView === "finance" && method === "erpnext.selling.doctype.sales_order.sales_order.close_or_unclose_sales_orders")
+				return root.frappe.msgprint(t("请打开销售订单处理关闭或重开。"));
+			return bulkAction.call(this, method, ...args);
+		};
+		const refresh = controller.list.refresh;
+		const exportCurrent = controller.exportCurrent;
+		controller.exportCurrent = async function (...args) {
+			const request = controller.productRequest, filters = JSON.stringify(controller.quick);
+			if (controller.worklistPending) await controller.worklistPending;
+			if (controller.productPending) await controller.productPending;
+			if (request !== controller.productRequest || filters !== JSON.stringify(controller.quick))
+				throw new Error(t("筛选已改变，请重新导出。"));
+			if (controller.quick.product && controller.productScope?.code !== controller.quick.product)
+				throw new Error(t("筛选更新失败，请重试。"));
+			return exportCurrent.apply(this, args);
+		};
+		controller.list.refresh = async function (...args) {
+			const code = controller.quick.product;
+			const token = controller.productRequest = Symbol();
+			let worklist;
+			try {
+				worklist = await (controller.worklistPending = call("get_sales_worklist", {}));
+			} catch (_) {
+				worklist = null;
+			}
+			if (token !== controller.productRequest) return;
+			controller.worklistPending = null;
+			updateScope(controller, worklist);
+			this.last_args = null;
+			const hadProduct = controller.productPending || controller.productScope;
+			controller.productPending = null;
+			controller.productScope = null;
+			if (code || hadProduct) {
+				controller.list.clear_checked_items?.();
+				invalidateReleaseSelection(controller);
+			}
+			if (code) {
+				try {
+					const names = await (controller.productPending = call("orders_with_product", {item_code:code}));
+					if (token !== controller.productRequest || code !== controller.quick.product) return;
+					controller.productScope = {code, names};
+				} catch (error) {
+					if (token !== controller.productRequest) return;
+					await refresh.apply(this, args);
+					throw error;
+				} finally {
+					if (token === controller.productRequest) controller.productPending = null;
+				}
+			}
+			return refresh.apply(this, args);
+		};
 		if (!root.$ || !controller.$toolbar) return;
 		dismissAutomaticOnboarding(controller);
-		const bar = root.$(`<div class="dlp-sales-viewbar"><div class="dlp-sales-tabs">${[["all", "全部订单"], ["mine", "我的订单"], ["finance", "待财务审核"]].map(([value, label]) => `<button class="btn btn-default btn-sm" type="button" data-sales-view="${value}" aria-pressed="${value === controller.salesView}">${esc(t(label))}</button>`).join("")}</div><div class="dlp-sales-release-action"><span class="dlp-sales-selected" role="status">${esc(t("未选择订单"))}</span><button type="button" class="btn btn-primary dlp-sales-release" disabled>${esc(t("允许生产（{0}单）", [0]))}</button><button type="button" class="btn btn-default dlp-sales-reject" disabled>${esc(t("驳回"))}</button></div></div>`).prependTo(controller.$toolbar);
+		const views = [["active", "进行中"], ["finance", "待我处理"], ["pending", "已出库待付款"], ["complete", "已完成"], ["all", "全部订单"], ["mine", "我的订单"], ["archived", "测试归档"]];
+		const bar = root.$(`<div class="dlp-sales-viewbar"><div class="dlp-sales-tabs">${views.map(([value, label]) => `<button class="btn btn-default btn-sm" type="button" data-sales-view="${value}" aria-pressed="${value === controller.salesView}">${esc(labelFor(label))}${value === "finance" ? '<span class="dlp-sales-badge"></span>' : ""}</button>`).join("")}</div><div class="dlp-sales-release-action"><span class="dlp-sales-selected" role="status">${esc(t("未选择订单"))}</span><button type="button" class="btn btn-primary dlp-sales-release" disabled>${esc(t("允许生产（{0}单）", [0]))}</button><button type="button" class="btn btn-default dlp-sales-reject" disabled>${esc(t("驳回"))}</button></div></div>`).prependTo(controller.$toolbar);
 		controller.$salesViewbar = bar;
+		root.frappe.require?.("/assets/deeplinkerp_branding/js/sales_review.js")?.then(() => {
+			root.DLPSalesReview?.inbox(controller);
+			if (salesListActive(controller) && controller.list.data?.length) controller.list.render_list();
+		});
+		if (root.frappe.get_route?.()[3] === "finance-review") switchView(controller, "finance");
 		controller.$salesNotice = root.$('<p class="dlp-sales-notice text-muted" role="status"></p>').insertAfter(controller.$toolbar);
 		const updateSelection = () => updateReleaseSelection(controller);
 		controller.updateSalesSelection = updateSelection;
@@ -315,14 +444,14 @@
 			if (!releaseSelectionCurrent(controller, version)) return;
 			const names = [...controller.salesReleaseNames];
 			if (!names.length) return;
-			if (!root.CRMFinanceRelease) await root.frappe.require("/assets/crm_integration/js/finance_release.js?v=0.0.5");
+			if (!root.CRMFinanceRelease) await root.frappe.require("/assets/crm_integration/js/finance_release.js");
 			if (!releaseSelectionCurrent(controller, version)) return;
 			root.CRMFinanceRelease.open(names, () => { controller.list.clear_checked_items?.(); updateSelection(); controller.refresh(); });
 		});
 		bar.find(".dlp-sales-reject").on("click", () => rejectSelectedOrder(controller));
 		bar.find("[data-sales-view]").on("click", async event => {
 			switchView(controller, event.currentTarget.dataset.salesView);
-			if (controller.salesView === "finance") { controller.resetting = true; controller.quick.financial_status = ""; await controller.controls.financial_status?.set_value(""); controller.resetting = false; }
+			if (controller.salesView === "finance" && controller.clearQuickFilters) return controller.clearQuickFilters();
 			controller.refresh();
 
 		});
@@ -339,7 +468,7 @@
 				loadDetailReceipts(dialog, name);
 				let receiptEditor;
 				const openReceipt = async (payment, submit = false) => {
-					if (!root.DeepLinkERPSalesReceipts) await root.frappe.require("/assets/deeplinkerp_branding/js/sales_receipt_form.js?v=0.0.4");
+					if (!root.DeepLinkERPSalesReceipts) await root.frappe.require("/assets/deeplinkerp_branding/js/sales_receipt_form.js");
 					receiptEditor ||= root.DeepLinkERPSalesReceipts.mount({ dialog, salesOrder: name,
 						onSaved: async doc => {
 							await loadDetailReceipts(dialog, name);
@@ -445,8 +574,8 @@
 	function dismissAutomaticOnboarding(controller) {
 		return grid.dismissAutomaticOnboarding(controller, root);
 	}
-	const grid = engine.create({ doctype: "Sales Order", controllerKey: "dlpSalesOrderGrid", routeClass: "dlp-sales-order-grid-active", columns: COLUMNS, freezeUntil: "name", hideSequence: true, selectionTrack: "var(--dlp-sales-selection, 0px)", selectionEnabled: controller => controller.salesView === "finance", defaultColumns: presets.main, preferenceVersion: 5, migratePreferences, keepColumnHeader: true, onSelectionChange: updateReleaseSelection, purchaseChrome: true, mainFilterFields: ["search"],
-		computedFields: ["dlp_product", "dlp_quantity", "dlp_sales_person", "dlp_receipts", "dlp_sync", "dlp_last_confirmation", "dlp_business_state", "dlp_actions"], extraFields: ["customer", "custom_crm_order_no", "party_account_currency"],
+	const grid = engine.create({ doctype: "Sales Order", controllerKey: "dlpSalesOrderGrid", routeClass: "dlp-sales-order-grid-active", columns: COLUMNS, freezeUntil: "name", hideSequence: true, selectionTrack: "var(--dlp-sales-selection, 0px)", selectionEnabled: controller => controller.salesView === "finance", nativeRowSelectable: doc => doc.status !== "On Hold", defaultColumns: presets.main, preferenceVersion: 7, migratePreferences, keepColumnHeader: true, onSelectionChange: updateReleaseSelection, purchaseChrome: true, mainFilterFields: ["search"],
+		computedFields: ["dlp_dispatched_at", "dlp_producer", "dlp_product", "dlp_quantity", "dlp_sales_person", "dlp_receipts", "dlp_sync", "dlp_last_confirmation", "dlp_business_state", "dlp_actions"], extraFields: ["customer", "custom_crm_order_no", "party_account_currency", "custom_delegated_fulfilment", "custom_factory_residual"],
 		numbers: ["grand_total", "advance_paid", "per_delivered", "per_billed"], dates: ["transaction_date", "delivery_date"], moneySummary: true, quickFields: ["company", "customer"], searchFields: ["name", "custom_crm_order_no", "customer_name", "custom_odt"], optionLabels: { financial_status: financialLabels, custom_process_status: statusLabels, status: orderStatusLabels },
 		controls: [{ fieldname: "search", fieldtype: "Data", label: t("订单号 / 客户 / ODT") }, { fieldname: "customer", fieldtype: "Link", options: "Customer", label: t("客户") }, { fieldname: "financial_status", permission_field: "custom_process_status", fieldtype: "Select", label: t("财务审核状态"), emptyLabel: t("全部审核状态"), options: "\npending\napproved\nrejected" }, { fieldname: "from_date", permission_field: "transaction_date", fieldtype: "Date", label: t("开始日期") }, { fieldname: "to_date", permission_field: "transaction_date", fieldtype: "Date", label: t("结束日期") }, { fieldname: "product", permission_field: "items", fieldtype: "Link", options: "Item", label: t("品目编码") }, { fieldname: "company", fieldtype: "Link", options: "Company", label: t("公司") }],
 		exportOptions: args => ({ columnTransforms: Object.fromEntries(args.fields.flatMap((field, index) => field === "custom_process_status" ? [[index + 2, { header: t("财务审核状态"), value: value => t(financialLabel(value)) }]] : [])) }),
@@ -454,11 +583,19 @@
 		transformQuery, onRows, onColumnsChange, mountControls, renderValue, onRequestStart: invalidateReleaseSelection,
 		onRouteChange: (controller, active) => { if (controller) controller.salesRouteActive = active; mountScrollTop(controller, active); mountHorizontalScroll(controller, active); if (!active && controller) { invalidateReleaseSelection(controller, t("未选择订单")); controller.stopInitialOnboarding?.(); } else controller?.updateSalesSelection?.(); },
 		renderLink: (controller, doc, value) => {
+			const pending = controller.salesScope?.pending.has(doc.name);
+			const marker = pending ? `<span class="dlp-sales-flag" title="${esc(labelFor("待我处理"))}"><i></i>${esc(labelFor("待处理"))}</span>` : "";
 			const open = controller.salesExpanded?.has(doc.name) || false;
-			return `<button class="dlp-sales-expand" type="button" data-name="${esc(doc.name)}" aria-expanded="${open}" aria-label="${esc(t(open ? "收起产品明细" : "展开产品明细"))}">${open ? "⌄" : "›"}</button><a class="dlp-sales-name" href="${esc(controller.list.get_form_link(doc))}" data-name="${esc(doc.name)}">${value}</a>`;
+			return `<button class="dlp-sales-expand" type="button" data-name="${esc(doc.name)}" aria-expanded="${open}" aria-label="${esc(t(open ? "收起产品明细" : "展开产品明细"))}">${open ? "⌄" : "›"}</button><a class="dlp-sales-name" href="${esc(controller.list.get_form_link(doc))}" data-name="${esc(doc.name)}">${value}</a>${marker}`;
 		},
 
-		rowExtra: (controller, doc) => controller.salesExpanded?.has(doc.name) ? `<section class="dlp-sales-expanded"><strong>${esc(t("订单产品明细"))}</strong>${inlineItemTable(controller.salesExpanded.get(doc.name))}</section>` : "",
+		rowExtra: (controller, doc) => {
+			const detail = controller.salesExpanded?.get(doc.name);
+			if (!detail) return "";
+			const progress = salesStatus.progressText?.(detail.header || doc) || "";
+			const heading = [t("订单产品明细"), progress].filter(Boolean).join(" · ");
+			return `<section class="dlp-sales-expanded"><strong>${esc(heading)}</strong>${inlineItemTable(detail)}</section>`;
+	},
 		afterRender: controller => { controller.updateSalesSelection?.(); mountScrollTop(controller, salesListActive(controller)); mountHorizontalScroll(controller, salesListActive(controller)); },
 	});
 	return { ...grid, COLUMNS, presets, itemTable, inlineItemTable, detailsHTML, receiptsHTML, loadDetailReceipts, transformQuery, financialLabel, statusLabels, orderStatusLabels, updateReleaseSelection, rejectSelectedOrder, invalidateExpandedDetails, dismissAutomaticOnboarding };

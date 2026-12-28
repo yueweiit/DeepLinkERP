@@ -1,4 +1,4 @@
-// Read-only summary of the loaded document; it never saves, fetches or changes field properties.
+// The dispatch indicator is read-only. Never put derived status in the saved form document.
 (function (root, factory) {
 	const load = (name, path) => root[name] || (typeof require === "function" ? require(path) : null);
 	const api = factory(root, load("DeepLinkERPSalesStatus", "./sales_order_status.js"), load("DeepLinkERPDocOverview", "./doc_overview.js"));
@@ -22,6 +22,7 @@
 	};
 	const noiseFields = doc => engine.ruleNoiseFields(doc, NOISE);
 	const KEEP_WHEN_ZERO = engine.KEEP_WHEN_ZERO;
+	const dispatch = new WeakMap();
 	const settledNoiseFields = (doc, controls) => engine.settledNoiseFields(doc, controls, KEEP_WHEN_ZERO);
 
 	function overviewSpec(doc, options = {}) {
@@ -30,11 +31,16 @@
 		const group = salesStatus.financialGroup(doc.custom_process_status);
 		const hint = salesStatus.deliveryHint(doc, options.today, t);
 		const submitted = doc.docstatus === 1;
+		const progress = salesStatus.progressText?.(doc);
+		const delivered = doc.dlp_posted_shipment === "full" ? 100
+			: doc.dlp_shipped_qty && doc.dlp_order_qty ? 100 * doc.dlp_shipped_qty / doc.dlp_order_qty : doc.per_delivered;
 		return {
 			title: doc.customer_name || doc.customer,
 			tags: [salesStatus.businessState(doc), group ? { label: salesStatus.financialLabel(doc.custom_process_status), tone: salesStatus.financialTone(doc.custom_process_status) } : null],
 			refs: [
 				["CRM 单号", esc(doc.custom_crm_order_no)],
+				...(doc.dlp_dispatched_at ? [[salesStatus.worklistLabel(doc.dlp_backfilled ? "补录时间" : "出库时间"), esc(doc.dlp_dispatched_at + " · " + doc.dlp_dispatch_source)]] : []),
+				...(progress ? [[salesStatus.worklistLabel("履约进度"), esc(progress)]] : []),
 				["下单", esc(doc.transaction_date && date(doc.transaction_date))],
 				["客户单号", esc(doc.po_no)],
 				["产品", esc(fill(t("{0} 项 · {1} 件"), (doc.items || []).length, quantity(doc.total_qty)))],
@@ -44,7 +50,7 @@
 				submitted || received ? { label: "已收预付", html: esc(money(received, currency)) } : null,
 				submitted ? { label: "待收金额", html: esc(money(Math.max(total - received, 0), currency)), tone: total - received > 0.005 ? "due" : "" } : null,
 				{ label: "交付日期", html: `${esc(doc.delivery_date ? date(doc.delivery_date) : "—")}${hint ? `<small class="dlp-sales-due dlp-sales-tone-${hint.tone}">${esc(hint.label)}</small>` : ""}` },
-				submitted ? { label: "交付 / 开票", html: progressHTML(doc.per_delivered, `${esc(t("开票"))} ${engine.percent(doc.per_billed)}`) } : null,
+				submitted ? { label: "交付 / 开票", html: progressHTML(delivered, `${esc(t("开票"))} ${engine.percent(doc.per_billed)}`, true) } : null,
 			],
 			remark: doc.custom_remark,
 		};
@@ -83,7 +89,7 @@
 
 	const CONFIG = {
 		label: "订单概览",
-		card: doc => overviewSpec(doc),
+		card: doc => overviewSpec(dispatch.has(doc) ? {...doc, ...dispatch.get(doc)} : doc),
 		noise: NOISE,
 		keepSections: ["dlp-sales-order-header", "dlp-sales-items-first"],
 		afterRender: adoptPaymentLinks,
@@ -91,7 +97,27 @@
 	};
 
 	const render = frm => engine.render(frm);
-	const install = scope => engine.register(scope, "Sales Order", CONFIG);
+	const install = scope => {
+		engine.register(scope, "Sales Order", CONFIG);
+		scope.frappe.ui.form.on("Sales Order", { async refresh(frm) {
+			scope.DLPDeskFirstLoad?.formReady(frm);
+			const doc = frm.doc;
+			if (doc.docstatus !== 1 || !doc.name) return;
+			const request = frm.dlp_dispatch_request = (frm.dlp_dispatch_request || 0) + 1;
+			let result;
+			try {
+				result = await scope.frappe.call({
+					method: "deeplinkerp_branding.services.compact_sales_service.get_posted_shipment",
+					args: {sales_order: doc.name, with_details: 1},
+				});
+			} catch (_) {
+				// Optional evidence can be restricted; continue the native form refresh.
+			}
+			if (frm.doc !== doc || request !== frm.dlp_dispatch_request) return;
+			dispatch.set(doc, result?.message || null);
+			render(frm);
+		} });
+	};
 
 	return { overviewSpec, overviewHTML, noiseFields, settledNoiseFields, render, install, NOISE, KEEP_WHEN_ZERO, CONFIG };
 });
