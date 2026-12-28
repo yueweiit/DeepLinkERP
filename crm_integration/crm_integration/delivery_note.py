@@ -886,6 +886,10 @@ def make_crm_delivery_note(sales_order, payload, allocations, *, registration=No
 
 	apply_crm_shipment_header_fields(delivery_note, payload)
 	if registration:
+		# ERPNext resets both fields to today for date-only requests unless this flag is set.
+		if payload.get("posting_date") and not payload.get("posting_time"):
+			delivery_note.set_posting_time = 1
+			delivery_note.posting_time = nowtime()
 		delivery_note.flags.crm_register_only = True
 		delivery_note.custom_crm_batch_no = registration["custom_crm_shipment_no"]
 		delivery_note.custom_crm_event_id = "register-only:" + registration["registration_event"]

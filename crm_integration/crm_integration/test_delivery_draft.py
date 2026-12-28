@@ -75,3 +75,14 @@ class TestDraftRegistration(TestCase):
 		for field in ("historical_replay","allow_stock_supplement","_crm_order_items"):
 			with self.assertRaises(frappe.ValidationError):
 				draft.register(dict(self.payload, **{field:True}), write=True)
+
+	def test_date_only_registration_preserves_shipment_date(self):
+		self.payload["posting_date"] = "2026-12-02"
+		note = frappe.new_doc("Delivery Note")
+		with patch.object(native, "make_delivery_note", return_value=note), \
+			patch.object(native, "apply_locked_sales_order_header"), \
+			patch.object(note, "run_method"), patch.object(note, "insert"):
+			native.make_crm_delivery_note(self.order, self.payload, [], registration=self.payload)
+		note.validate_posting_time()
+		self.assertEqual(str(note.posting_date), self.payload["posting_date"])
+		self.assertTrue(note.posting_time)
