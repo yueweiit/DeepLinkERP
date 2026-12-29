@@ -510,6 +510,8 @@ def get_mes_integration_services():
 
 
 def validate_mes_sync_available(sales_order):
+	from crm_integration.crm_integration.kit import guard
+	guard(sales_order)
 	services = get_mes_integration_services()
 	if not services.is_enabled(sales_order.get("company")):
 		services.throw_disabled(sales_order.get("company"))
@@ -517,6 +519,8 @@ def validate_mes_sync_available(sales_order):
 
 
 def push_sales_order_to_mes(sales_order):
+	from crm_integration.crm_integration.kit import guard
+	guard(sales_order)
 	services = validate_mes_sync_available(sales_order)
 
 	payload = None
@@ -657,7 +661,7 @@ def build_mes_sales_order_payload(sales_order):
 		"items": items,
 	})
 
-	return compact_dict({
+	packet = compact_dict({
 		"event": MES_SALES_ORDER_PUSH_EVENT,
 		"doc_type": "Sales Order",
 		"doc_name": sales_order.name,
@@ -665,9 +669,17 @@ def build_mes_sales_order_payload(sales_order):
 		"triggered_by": "erp_confirm_deposit",
 		"timestamp": get_datetime().isoformat(),
 	})
+	if any("kit" in item for item in items):
+		packet.update(test_only=True, triggered_by="kit_preview")
+	return packet
 
 
 def build_mes_sales_order_items(sales_order):
+	from crm_integration.crm_integration import kit
+	kits = {}
+	if kit.marked(sales_order):
+		kit.require_test()
+		kits = kit.verify(sales_order)
 	items = []
 	for row in sales_order.get("items", []):
 		if not row.get("item_code") or flt(row.get("qty")) <= 0:
@@ -688,6 +700,9 @@ def build_mes_sales_order_items(sales_order):
 			"delivery_date": format_date_value(row.get("delivery_date")),
 			"warehouse": get_item_source_warehouse(row, sales_order),
 		}))
+		if kits:
+			key = row.get("custom_crm_order_item_id")
+			items[-1].update(crm_item_id=key, custom_mes_route_scenario=kit.MODE, kit=kits[key])
 	return items
 
 
@@ -918,6 +933,8 @@ def restore_deposit_confirmation_after_failure(sales_order_name):
 
 
 def run_confirm_deposit_sync(sales_order):
+	from crm_integration.crm_integration.kit import guard
+	guard(sales_order)
 	assert_sales_order_not_closed(sales_order)
 	if sales_order.docstatus != 1:
 		frappe.throw(_("销售订单必须提交后才能确认定金。"))

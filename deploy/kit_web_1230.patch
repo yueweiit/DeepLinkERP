@@ -1,0 +1,110 @@
+--- a/apps/crm_integration/crm_integration/crm_integration/api.py
++++ b/apps/crm_integration/crm_integration/crm_integration/api.py
+@@ -285 +285,32 @@
+-	"""Create a Sales Order from an external system and submit it immediately."""
++	return _submit_incoming(sales_order, False)
++
++
++@frappe.whitelist(methods=["GET"])
++def get_kit_sales_order_state(crm_order_no):
++	"""Fail closed if a CRM identifier points to a different or ambiguous order."""
++	from crm_integration.crm_integration import kit
++
++	validate_crm_api_user()
++	kit.require_enabled()
++	kit.check(isinstance(crm_order_no, str) and crm_order_no.strip())
++	names = get_sales_order_names_by_crm_order_no(crm_order_no)
++	state = dict(status="success", crmOrderNo=crm_order_no, history=[])
++	if names:
++		kit.check(len(names) == 1)
++		doc = frappe.get_doc("Sales Order", names[0])
++		kit.check(doc.docstatus == 1 and is_crm_integration_enabled(doc.get("company")))
++		kit.verify(doc)
++		state.update(effectiveErpOrderId=doc.name, docstatus=1)
++		if doc.get("custom_crm_order_id"):
++			state["crmOrderId"] = doc.get("custom_crm_order_id")
++	return state
++
++
++@frappe.whitelist(methods=["POST"])
++def create_and_submit_kit_sales_order(sales_order=None):
++	return _submit_incoming(sales_order, True)
++
++
++def _submit_incoming(sales_order, is_kit):
++	from crm_integration.crm_integration import kit
++
+@@ -291,0 +323,6 @@
++	if is_kit:
++		payload = {**payload, "items": [dict(row) for row in payload["items"]]}
++		receipt = kit.prepare(payload)
++	else:
++		kit.guard(payload)
++
+@@ -293 +329,0 @@
+-		# Refresh the authenticated request's read view after waiting, as for resubmission.
+@@ -298,4 +334,7 @@
+-			return existing_response
+-
+-		response = create_sales_order(payload)
+-		frappe.db.commit()
++			response = existing_response
++		else:
++			response = create_sales_order(payload, kit_order=True) if is_kit else create_sales_order(payload)
++		if is_kit:
++			response = kit.acknowledge(payload, response, receipt)
++		if not existing_response:
++			frappe.db.commit()
+@@ -365 +404,4 @@
+-def create_sales_order(payload, resubmission=False):
++def create_sales_order(payload, resubmission=False, *, kit_order=False):
++	if not kit_order:
++		from crm_integration.crm_integration.kit import guard
++		guard(payload)
+@@ -444,0 +487,3 @@
++	if not payload.get("custom_kit_receipt"):
++		from crm_integration.crm_integration.kit import guard
++		guard(doc)
+@@ -538,0 +584,2 @@
++	from crm_integration.crm_integration.kit import guard
++	guard(payload)
+@@ -855,0 +903,2 @@
++	from crm_integration.crm_integration.kit import guard
++	guard(doc)
+--- a/apps/crm_integration/crm_integration/crm_integration/sales_order.py
++++ b/apps/crm_integration/crm_integration/crm_integration/sales_order.py
+@@ -700,0 +701,2 @@
++	from crm_integration.crm_integration.kit import guard
++	guard(sales_order)
+@@ -709,0 +712,2 @@
++	from crm_integration.crm_integration.kit import guard
++	guard(sales_order)
+@@ -876,0 +881,2 @@
++	from crm_integration.crm_integration.kit import guard
++	guard(sales_order)
+@@ -1072,0 +1079,2 @@
++	from crm_integration.crm_integration.kit import guard
++	guard(sales_order)
+@@ -1266,0 +1275,2 @@
++	from crm_integration.crm_integration.kit import guard
++	guard(sales_order)
+--- a/apps/crm_integration/crm_integration/crm_integration/finance_release.py
++++ b/apps/crm_integration/crm_integration/crm_integration/finance_release.py
+@@ -168,0 +169 @@
++	from crm_integration.crm_integration.kit import marked
+@@ -202,0 +204,2 @@
++	elif marked(doc):
++		data["reason"] = "自由组合尚未开放生产 / Kit pendiente de integración con producción"
+@@ -266,0 +270,3 @@
++	from crm_integration.crm_integration.kit import marked
++	if marked(doc):
++		return False
+--- a/apps/crm_integration/crm_integration/crm_integration/order_revision.py
++++ b/apps/crm_integration/crm_integration/crm_integration/order_revision.py
+@@ -169,0 +170,3 @@
++	from crm_integration.crm_integration.kit import marked
++	if marked(doc):
++		return "KIT_LOCKED", "自由组合订单暂不开放变更。"
+@@ -726,0 +730,2 @@
++	from crm_integration.crm_integration.kit import guard
++	guard(old_doc)

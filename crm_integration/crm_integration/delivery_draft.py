@@ -96,6 +96,8 @@ def register(request, *, write):
 			frappe.throw(_("缺少有效的出库标识或公司。"))
 	with (native.crm_shipment_lock(event) if write else nullcontext()):
 		master = _get_order(payload["sales_order"], write)
+		from crm_integration.crm_integration.kit import guard
+		guard(master)
 		if master.docstatus != 1 or master.get("custom_crm_order_no") != payload["custom_crm_order_no"]:
 			conflict(_("ERP 原单未提交或与 CRM 订单不匹配。"))
 		key = "factory-" + native.crm_shipment_fingerprint([event])

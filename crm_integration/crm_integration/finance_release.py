@@ -67,6 +67,7 @@ def recorded_receipts(doc):
 
 
 def review_order(doc):
+	from crm_integration.crm_integration.kit import marked
 	data = {"name": doc.name, "process_status": doc.get("custom_process_status"), "can_release": False, "reason": ""}
 	fields = readable_fields("Sales Order")
 	for field in ("company", "custom_crm_order_no", "customer_name", "currency", "grand_total", "advance_paid", "party_account_currency"):
@@ -81,6 +82,8 @@ def review_order(doc):
 		data["last_confirmation"] = logs[0] if logs else None
 	if not has_release_permission():
 		data["reason"] = _("未获得生产放行权限；管理员可在角色权限管理中配置。")
+	elif marked(doc):
+		data["reason"] = "自由组合尚未开放生产 / Kit pendiente de integración con producción"
 	elif not is_crm_integration_enabled(doc.company):
 		data["reason"] = _("该公司未启用 CRM 集成。")
 	elif doc.docstatus != 1 or doc.get("status") in {"Closed", "Cancelled", "Stopped", "On Hold"}:
@@ -134,6 +137,9 @@ def confirm_production_release_batch(sales_orders):
 
 
 def is_production_released(doc):
+	from crm_integration.crm_integration.kit import marked
+	if marked(doc):
+		return False
 	return doc.docstatus == 1 and doc.get("status") not in {"Closed", "Cancelled", "Stopped", "On Hold"} and doc.get("custom_process_status") in RELEASED_STATES
 
 

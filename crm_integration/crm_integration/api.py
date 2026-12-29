@@ -265,20 +265,58 @@ def plan_missing_crm_sales_order_items(doc, source_items, *, historical_replay=F
 
 @frappe.whitelist(methods=["POST"])
 def create_and_submit_sales_order(sales_order=None):
-	"""Create a Sales Order from an external system and submit it immediately."""
+	return _submit_incoming(sales_order, False)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_kit_sales_order_state(crm_order_no):
+	"""Fail closed if a CRM identifier points to a different or ambiguous order."""
+	from crm_integration.crm_integration import kit
+
+	validate_crm_api_user()
+	kit.require_enabled()
+	kit.check(isinstance(crm_order_no, str) and crm_order_no.strip())
+	names = get_sales_order_names_by_crm_order_no(crm_order_no)
+	state = dict(status="success", crmOrderNo=crm_order_no, history=[])
+	if names:
+		kit.check(len(names) == 1)
+		doc = frappe.get_doc("Sales Order", names[0])
+		kit.check(doc.docstatus == 1 and is_crm_integration_enabled(doc.get("company")))
+		kit.verify(doc)
+		state.update(effectiveErpOrderId=doc.name, docstatus=1)
+		if doc.get("custom_crm_order_id"):
+			state["crmOrderId"] = doc.get("custom_crm_order_id")
+	return state
+
+
+@frappe.whitelist(methods=["POST"])
+def create_and_submit_kit_sales_order(sales_order=None):
+	return _submit_incoming(sales_order, True)
+
+
+def _submit_incoming(sales_order, is_kit):
+	from crm_integration.crm_integration import kit
+
 	validate_crm_api_user()
 	payload = get_request_payload(sales_order)
 	validate_sales_order_payload(payload)
 	if not is_crm_integration_enabled(payload.get("company")):
 		throw_crm_integration_disabled(payload.get("company"))
 
+	if is_kit:
+		payload = {**payload, "items": [dict(row) for row in payload["items"]]}
+		receipt = kit.prepare(payload)
+	else:
+		kit.guard(payload)
+
 	with crm_sales_order_creation_lock(payload["custom_crm_order_no"]):
 		existing_response = get_existing_sales_order_response(payload)
 		if existing_response:
 			log_existing_sales_order_request(payload, existing_response)
-			return existing_response
-
-		return create_sales_order(payload)
+			response = existing_response
+		else:
+			response = create_sales_order(payload)
+		return kit.acknowledge(payload, response, receipt) if is_kit else response
 
 
 def create_sales_order(payload):
@@ -346,6 +384,9 @@ def get_existing_sales_order_response(payload):
 		frappe.throw(_("CRM 销售订单号 {0} 已对应多笔销售订单，请先处理重复数据。").format(crm_order_no))
 
 	doc = frappe.get_doc("Sales Order", sales_order_names[0])
+	if not payload.get("custom_kit_receipt"):
+		from crm_integration.crm_integration.kit import guard
+		guard(doc)
 	if doc.get("company") != payload.get("company"):
 		frappe.throw(_("CRM 销售订单号 {0} 已被其他公司使用。").format(crm_order_no))
 	if doc.docstatus != 1:
@@ -398,10 +439,11 @@ def preserve_explicit_zero_rates(doc, payload):
 
 @frappe.whitelist(methods=["POST"])
 def update_sales_order_by_crm_order_no(sales_order: Any = None):
-	"""Update an existing Sales Order using its CRM order number."""
+	from crm_integration.crm_integration.kit import guard
 	validate_crm_api_user()
 	payload = get_request_payload(sales_order)
 	validate_sales_order_update_payload(payload)
+	guard(payload)
 	if payload.get("mode") == "complete_missing_items":
 		return complete_missing_crm_sales_order_items(payload)
 
@@ -680,6 +722,8 @@ def replace_sales_order_item(doc, row, new_item_code):
 
 
 def validate_sales_order_update_status(doc):
+	from crm_integration.crm_integration.kit import guard
+	guard(doc)
 	allowed_statuses = {
 		PENDING_CONFIRMATION,
 		PENDING_DEPOSIT_CONFIRMATION,
