@@ -283,7 +283,7 @@ def get_kit_sales_order_state(crm_order_no):
 		doc = frappe.get_doc("Sales Order", names[0])
 		kit.check(doc.docstatus == 1 and is_crm_integration_enabled(doc.get("company")))
 		kit.verify(doc)
-		state.update(effectiveErpOrderId=doc.name, docstatus=1)
+		state.update(effectiveErpOrderId=doc.name, docstatus=1, kit_receipt=kit.decode(doc.get("custom_kit_receipt")))
 		if doc.get("custom_crm_order_id"):
 			state["crmOrderId"] = doc.get("custom_crm_order_id")
 	return state
@@ -443,6 +443,12 @@ def update_sales_order_by_crm_order_no(sales_order: Any = None):
 	validate_crm_api_user()
 	payload = get_request_payload(sales_order)
 	validate_sales_order_update_payload(payload)
+	items = payload.get("items")
+	if isinstance(items, str):
+		items = frappe.parse_json(items)
+		payload = {**payload, "items": items}
+	if items is not None and (not isinstance(items, list) or any(not isinstance(row, dict) for row in items)):
+		frappe.throw(_("items 必须是对象数组。"))
 	guard(payload)
 	if payload.get("mode") == "complete_missing_items":
 		return complete_missing_crm_sales_order_items(payload)

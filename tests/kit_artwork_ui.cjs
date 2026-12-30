@@ -18,7 +18,9 @@ const frappe = {boot:{lang:'zh'},ui:{
 }}
 vm.runInNewContext(src.slice(src.indexOf('// Original customer artwork is retrieved')), {$,frappe,URLSearchParams})
 const doc = {docstatus:1,name:'SO/1',custom_crm_order_no:'CRM-1'}
-const frm = {doc, add_custom_button(label, action){assert.equal(label,'客户原图');open=action}}
+const frm = {doc, toggle_display(field, show){
+  assert.equal(field,'custom_kit_receipt'); assert.equal(show,false)
+}, add_custom_button(label, action){assert.equal(label,'客户原图');open=action}}
 refresh(frm)
 assert.equal(open,undefined)
 doc.custom_kit_receipt='receipt'
@@ -40,3 +42,22 @@ assert.equal(nodes.filter(n=>n.href?.endsWith('&download=1')).length,2)
 assert.ok(nodes.some(n=>n.value==='A19 · 背板 1, 3'))
 assert.ok(nodes.some(n=>n.src?.endsWith('order=SO%2F1&row=ID-0&slot=4')))
 console.log('ERP UI: 20 models, 60 uses, 2 unique previews, 2 downloads; ordinary and cancelled hidden')
+
+// A mixed order must keep sales units distinct even with no printed artwork.
+frm.add_custom_button = (name, action) => { assert.equal(name,'组合明细与原图'); open=action }
+function v2(idx,kind,quantity) {
+  return {idx,custom_mes_route_scenario:'KIT_V2',custom_kit:{
+    schema_version:'KIT_V2',sku:'S1',kind,quantity,plates_per_set:1,price_mxn:kind==='SET'?'10':'2',
+    plate_item:'BACK1',shell_item:kind==='SET'?'SHELL1':undefined,shell_cents:kind==='SET'?800:0,
+    plates:[{slot:1,print:false,fit:'NONE',accessories:[],cents:200}]
+  }}
+}
+doc.items=[v2(1,'SET',400),v2(2,'PC',500)]
+open=undefined
+refresh(frm)
+open()
+assert.ok(nodes.some(n=>n.value==='400 套 + 另购 PC × 500'))
+assert.ok(nodes.some(n=>n.value==='合计 TPU × 400 · PC × 900'))
+assert.equal(nodes.filter(n=>n.value==='TPU · SHELL1 · MXN 8.00').length,1)
+assert.equal(nodes.filter(n=>n.value==='PC 1 · BACK1 · 透明 · MXN 2.00').length,2)
+console.log('ERP V2: 400 sets plus 500 spare plates; 400 TPU and 900 PC')

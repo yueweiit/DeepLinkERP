@@ -1,0 +1,138 @@
+--- a/apps/crm_integration/crm_integration/crm_integration/api.py
++++ b/apps/crm_integration/crm_integration/crm_integration/api.py
+@@ -303 +303 @@
+-		state.update(effectiveErpOrderId=doc.name, docstatus=1)
++		state.update(effectiveErpOrderId=doc.name, docstatus=1, kit_receipt=kit.decode(doc.get("custom_kit_receipt")))
+@@ -583,0 +584,6 @@
++	items = payload.get("items")
++	if isinstance(items, str):
++		items = frappe.parse_json(items)
++		payload = {**payload, "items": items}
++	if items is not None and (not isinstance(items, list) or any(not isinstance(row, dict) for row in items)):
++		frappe.throw(_("items 必须是对象数组。"))
+@@ -599,4 +605 @@
+-	items = payload.get("items")
+-	if isinstance(items, str):
+-		items = frappe.parse_json(items)
+-	if "currency" in payload or any(isinstance(i, dict) and "rate" in i for i in items or []):
++	if "currency" in payload or any("rate" in i for i in items or []):
+--- a/apps/crm_integration/crm_integration/public/js/sales_order.js
++++ b/apps/crm_integration/crm_integration/public/js/sales_order.js
+@@ -12 +12 @@
+-		crm_integration.customer_statements.addShipmentButton(frm);
++		if (!frm.doc.custom_kit_receipt) crm_integration.customer_statements.addShipmentButton(frm);
+@@ -196 +196,2 @@
+-	return ["Pending Final Payment", "Deliverable", "Partially Delivered"].includes(frm.doc.custom_process_status);
++	return !frm.doc.custom_kit_receipt &&
++		["Pending Final Payment", "Deliverable", "Partially Delivered"].includes(frm.doc.custom_process_status);
+@@ -224,2 +225,4 @@
+-	if (can_replace_cancel_with_reject(frm)) {
+-		replace_cancel_button_with_reject(frm);
++	const pending = can_replace_cancel_with_reject(frm);
++	if (pending) replace_cancel_button_with_reject(frm);
++	if (frm.doc.custom_kit_receipt) return;
++	if (pending) {
+@@ -684,0 +688,2 @@
++		const layout = frm.wrapper && $(frm.wrapper).find(".form-layout").first();
++		layout?.children(".crm-kit-action").remove();
+@@ -685,0 +691,2 @@
++		// Keep the machine-readable receipt out of the customer and item details.
++		frm.toggle_display("custom_kit_receipt", false);
+@@ -688 +695,5 @@
+-		const title = label("客户原图", "Originales del cliente", "Customer artwork");
++		const fitLabel = (fit) => fit === "RING" ? label("星环", "Anillo", "Ring")
++			: fit === "STAND" ? label("支架", "Soporte", "Stand") : "";
++		const kindLabel = (kit) => kit.kind === "SET" ? "1+" + kit.plates_per_set : kit.kind;
++		const components = [];
++		const counts = {SET: 0, TPU: 0, PC: 0, plates: 0};
+@@ -691 +702 @@
+-			if (line.custom_mes_route_scenario !== "KIT_V1" || !line.custom_kit) continue;
++			if (!["KIT_V1", "KIT_V2"].includes(line.custom_mes_route_scenario) || !line.custom_kit) continue;
+@@ -698,0 +710,5 @@
++			if (kit.schema_version === "KIT_V2") {
++				counts[kit.kind] += kit.quantity;
++				counts.plates += kit.quantity * kit.plates.length;
++				components.push({line, kit});
++			}
+@@ -705,2 +721,6 @@
+-				if (!uses.has(line.item_code)) uses.set(line.item_code, []);
+-				uses.get(line.item_code).push(plate.slot);
++				const code = kit.schema_version === "KIT_V2"
++					? line.item_code + "\n" + ["#" + line.idx, kindLabel(kit) + " × " + line.qty,
++						fitLabel(plate.fit)].filter(Boolean).join(" · ")
++					: line.item_code;
++				if (!uses.has(code)) uses.set(code, []);
++				uses.get(code).push(plate.slot);
+@@ -709,3 +729,5 @@
+-		if (!prints.size) return;
+-		frm.add_custom_button(title, () => {
+-			const dialog = new frappe.ui.Dialog({title, fields: [{fieldtype: "HTML", fieldname: "plates"}]});
++		if (!prints.size && !components.length) return;
++		const title = components.length ? label("组合明细与原图", "Componentes y diseños", "Components & artwork")
++			: label("客户原图", "Originales del cliente", "Customer artwork");
++		const open = () => {
++			const dialog = new frappe.ui.Dialog({title, fields: [{fieldtype: "HTML", fieldname: "plates", label: " "}]});
+@@ -712,0 +735,32 @@
++			if (components.length) {
++				const sales = [
++					counts.SET && counts.SET + label(" 套", " juegos", " kits"),
++					counts.TPU && label("另购 TPU", "TPU extra", "Extra TPU") + " × " + counts.TPU,
++					counts.PC && label("另购 PC", "PC extra", "Extra PC") + " × " + counts.PC,
++				].filter(Boolean).join(" + ");
++				$("<strong>").text(sales).appendTo(body);
++				$("<div>").text(label("合计", "Total", "Total") + " TPU × " +
++					(counts.SET + counts.TPU) + " · PC × " + counts.plates).appendTo(body);
++				let parent = body;
++				if (prints.size) {
++					parent = $("<details>").css("marginTop", "12px").appendTo(body);
++					$("<summary>").text(label("逐行查看组件", "Ver componentes", "View components") +
++						" (" + components.length + ")").css("cursor", "pointer").appendTo(parent);
++				}
++				const list = $("<div>").css({maxHeight: "38vh", overflowY: "auto", margin: "12px 0",
++					overflowWrap: "anywhere"}).appendTo(parent);
++				for (const {line, kit} of components) {
++					const row = $("<div>").css({padding:"8px 0",borderTop:"1px solid var(--border-color)"}).appendTo(list);
++					const kind = kindLabel(kit);
++					$("<b>").text("#" + line.idx + " · " + kit.sku + " · " + kind + " × " + kit.quantity +
++						" · MXN " + kit.price_mxn).appendTo(row);
++					if (kit.shell_item) $("<div>").text("TPU · " + kit.shell_item + " · MXN " +
++						(kit.shell_cents / 100).toFixed(2)).appendTo(row);
++					for (const part of kit.plates) {
++						const finish = part.print ? label("打印", "Impresa", "Printed") : label("透明", "Transparente", "Clear");
++						const fit = fitLabel(part.fit);
++						$("<div>").text(["PC " + part.slot, kit.plate_item, finish, fit, ...part.accessories,
++							"MXN " + (part.cents / 100).toFixed(2)].filter(Boolean).join(" · ")).appendTo(row);
++					}
++				}
++			}
+@@ -720 +774,2 @@
+-				const preview = $("<a>").attr({href: url, target: "_blank", rel: "noopener"}).appendTo(row);
++				const preview = $("<a>").attr({href: url, target: "_blank", rel: "noopener"})
++					.css("flex", "0 0 80px").appendTo(row);
+@@ -725 +780 @@
+-				const text = $("<div>").css({minWidth: 0, overflowWrap: "anywhere"}).appendTo(row);
++				const text = $("<div>").css({minWidth: 0, whiteSpace: "pre-line", overflowWrap: "anywhere"}).appendTo(row);
+@@ -730 +785 @@
+-						label("个型号", "modelos", "models")).css("cursor", "pointer").appendTo(details);
++						(components.length ? label("行", "líneas", "lines") : label("个型号", "modelos", "models"))).css("cursor", "pointer").appendTo(details);
+@@ -733,3 +788,6 @@
+-				const links = $("<div>").css({marginTop: "8px", display: "flex", gap: "18px", flexWrap: "wrap"}).appendTo(text);
+-				$("<a>").attr({href: url, target: "_blank", rel: "noopener"}).text(label("查看原图", "Ver original", "View original")).appendTo(links);
+-				$("<a>").attr({href: url + "&download=1", download: ""}).text(label("下载原图", "Descargar", "Download original")).appendTo(links);
++				const links = $("<div>").css({marginTop: "8px", display: "flex", gap: "8px", flexWrap: "wrap"}).appendTo(text);
++				const size = {minHeight: "38px", display: "inline-flex", alignItems: "center"};
++				$("<a>").attr({class: "btn btn-default", href: url, target: "_blank", rel: "noopener"})
++					.css(size).text(label("查看原图", "Ver original", "View original")).appendTo(links);
++				$("<a>").attr({class: "btn btn-primary", href: url + "&download=1", download: ""})
++					.css(size).text(label("下载原图", "Descargar", "Download original")).appendTo(links);
+@@ -738 +796,9 @@
+-		});
++		};
++		frm.add_custom_button(title, open);
++		// Frappe folds custom buttons into the overflow menu on mobile.
++		if (layout?.length && frappe.is_mobile()) {
++			const section = $("<div>").attr({class: "crm-kit-action"})
++				.css({padding: "10px 14px", background: "var(--card-bg)"}).prependTo(layout);
++			$("<button>").attr({type: "button", class: "btn btn-primary btn-block"})
++				.text(title).on("click", open).appendTo(section);
++		}

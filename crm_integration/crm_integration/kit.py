@@ -1,4 +1,4 @@
-"""KIT_V1 is an immutable sales line, never a BOM or a stock posting."""
+"""A kit is an immutable sales line, never a BOM or a stock posting."""
 import hashlib
 import json
 import re
@@ -7,6 +7,7 @@ from decimal import Decimal
 import frappe
 
 MODE = "KIT_V1"
+V2 = "KIT_V2"
 
 
 def require_test():
@@ -48,7 +49,7 @@ def install_fields():
 
 def marked(doc):
 	return bool(doc.get("custom_kit_receipt") or doc.get("kit_receipt") or any(
-		row.get("custom_kit") or row.get("custom_mes_route_scenario") == MODE
+		row.get("custom_kit") or row.get("custom_mes_route_scenario") in (MODE, V2)
 		for row in doc.get("items") or []))
 
 
@@ -73,6 +74,34 @@ def decode(raw):
 	return raw
 
 
+def verify_components(kit, row):
+	require_enabled()
+	kind = kit.get("kind")
+	plates = kit.get("plates")
+	check(kind in ("SET", "PC", "TPU") and kit.get("entry") in ("PARTS", "CUSTOM"))
+	check(type(kit.get("quantity")) is int and kit["quantity"] > 0 and kit["quantity"] == Decimal(str(row.get("qty"))))
+	check(type(kit.get("quote_version")) is int and kit["quote_version"] > 0 and not kit.get("quote_only"))
+	check(isinstance(plates, list) and bool(kit.get("shell_item")) == (kind != "PC")
+		and bool(kit.get("plate_item")) == (kind != "TPU"))
+	if kind == "SET":
+		check(kit.get("set_qty") == kit["quantity"] and 1 <= len(plates) == kit.get("plates_per_set") <= 10)
+		if kit["entry"] == "PARTS":
+			check(len(plates) == 1 and not plates[0].get("print") and plates[0].get("fit") == "NONE")
+		sale = kit["sku"]
+	else:
+		check(kit["entry"] == "PARTS" and len(plates) == int(kind == "PC") and "set_qty" not in kit)
+		sale = kit.get("plate_item" if kind == "PC" else "shell_item")
+	check(sale == kit.get("sales_sku") == row.get("item_code"))
+	cents = kit.get("shell_cents")
+	check(type(cents) is int and (cents == 0 if kind == "PC" else cents > 0))
+	for part in plates:
+		check(type(part.get("cents")) is int and part["cents"] > 0)
+		check(part.get("fit") in ("NONE", "RING", "STAND")
+			and len(part.get("accessories") or []) == int(part["fit"] != "NONE"))
+		cents += part["cents"]
+	check(Decimal(str(kit["price_mxn"])) * 100 == cents)
+
+
 def verify(doc):
 	receipt = decode(doc.get("custom_kit_receipt"))
 	check(doc.get("currency") == "MXN" and len(receipt) == len(doc.get("items")))
@@ -81,17 +110,20 @@ def verify(doc):
 	for row in doc.get("items"):
 		key = row.get("custom_crm_order_item_id")
 		kit = decode(row.get("custom_kit"))
-		check(key and key not in result and row.get("custom_mes_route_scenario") == MODE)
-		check(kit.get("schema_version") == MODE and kit.get("kit_id") and kit["kit_id"] not in seen)
+		check(key and key not in result and row.get("custom_mes_route_scenario") in (MODE, V2))
+		check(kit.get("schema_version") == row.get("custom_mes_route_scenario") and kit.get("kit_id") and kit["kit_id"] not in seen)
 		seen.add(kit["kit_id"])
 		digest = hashlib.sha256(encode({k: v for k, v in kit.items() if k != "digest"}).encode()).hexdigest()
 		check(digest == kit.get("digest") == receipt.get(key))
-		check(kit.get("sku") == row.get("item_code") and re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", kit.get("sku") or ""))
-		check(type(kit.get("set_qty")) is int and kit["set_qty"] > 0 and kit["set_qty"] == Decimal(str(row.get("qty"))))
+		check(re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", kit.get("sku") or ""))
 		check(Decimal(kit["price_mxn"]) == Decimal(str(row.get("rate"))) > 0)
-		check(all(kit.get(k) for k in ("shop_line_id", "template_id", "template_revision", "revision",
-			"shell_item", "plate_item", "die_revision")))
-		check(isinstance(kit.get("plates"), list) and 1 <= len(kit["plates"]) == kit.get("plates_per_set") <= 10)
+		check(all(kit.get(k) for k in ("shop_line_id", "template_id", "template_revision", "revision", "die_revision")))
+		if kit["schema_version"] == V2:
+			verify_components(kit, row)
+		else:
+			check(kit["sku"] == row.get("item_code") and kit.get("shell_item") and kit.get("plate_item"))
+			check(type(kit.get("set_qty")) is int and kit["set_qty"] > 0 and kit["set_qty"] == Decimal(str(row.get("qty"))))
+			check(isinstance(kit.get("plates"), list) and 1 <= len(kit["plates"]) == kit.get("plates_per_set") <= 10)
 		for slot, plate in enumerate(kit["plates"], 1):
 			check(plate.get("slot") == slot and type(plate.get("print")) is bool)
 			check(isinstance(plate.get("accessories"), list) and len(plate["accessories"]) <= 1)
@@ -103,6 +135,7 @@ def verify(doc):
 			else:
 				check(not plate.get("source_sha256"))
 		result[key] = kit
+	check(len({(k["schema_version"], k.get("entry"), k.get("quote_version")) for k in result.values()}) == 1)
 	return result
 
 
@@ -116,16 +149,20 @@ def prepare(payload):
 	materials = set()
 	for row in payload["items"]:
 		kit = kits[row["custom_crm_order_item_id"]]
-		materials.update([kit["shell_item"], kit["plate_item"]])
+		materials.update(kit[key] for key in ("shell_item", "plate_item") if kit.get(key))
 		for plate in kit["plates"]:
 			materials.update(plate["accessories"])
 		row["custom_kit"] = encode(kit)
 	if frappe.conf.get("alterna_kit_enabled") == 1:
-		check(all(isinstance(code, str) and code and not code.upper().startswith("TEST-")
-			for code in [*materials, *(k["die_revision"] for k in kits.values())]))
-		check(not payload.get("test_only") and all(k["shell_item"] != k["plate_item"] for k in kits.values()))
+		check(all(isinstance(code, str) and code and not code.upper().startswith(("TEST-", "UAT-"))
+			for code in [*materials, *(k["die_revision"] for k in kits.values()), *(k["sku"] for k in kits.values())]))
+		check(not payload.get("test_only") and all(k.get("shell_item") != k.get("plate_item") for k in kits.values()))
 	active = frappe.get_all("Item", filters={"name": ["in", list(materials)], "disabled": 0, "is_stock_item": 1}, pluck="name")
 	check(set(active) == materials)
+	sales = {k["sales_sku"] for k in kits.values() if k["schema_version"] == V2}
+	if sales:
+		check(sales == set(frappe.get_all("Item", filters={"name": ["in", list(sales)], "disabled": 0,
+			"is_sales_item": 1}, pluck="name")))
 	return receipt
 
 
