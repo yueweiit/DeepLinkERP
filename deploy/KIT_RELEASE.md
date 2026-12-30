@@ -16,3 +16,16 @@
 站点配置 alterna_kit_enabled 为整数 1。kit.install_fields 仅新增缺失字段，已执行。销售单 custom_kit_receipt 和明细 custom_kit 为只读 Long Text，no_copy=1。custom_mes_route_scenario 沿用原字段。测试开关 alterna_kit_test 仅限隔离的 .localhost 站点。
 
 组合只接受专用接口。先按 CRM 单号读状态，持有创建锁后重查。核对订单、明细、币种、交期和回执后提交。财务生产放行、改单、MES 下达与出库登记保持阻断。普通订单继续由原接口处理。MES 接收方尚未实施，客户试点需另行配置商品、核对工厂、物料、刀模和报价。
+
+## 2026-12-30 多型号下单和客户原图
+
+ERP 主站通过 web 版本从 `eb53e983e42d37de` 升到 `dcd2d245abedba31`。基于现用文件应用增量，未替换其他同事的销售单脚本。当前文件的 SHA-256 如下。
+
+| 文件 | 指纹 |
+| --- | --- |
+| crm_integration/crm_integration/kit.py | 4b0fec8b50366c3958b974539ba7e2ef5eb7fbbba38dac9cef020e73863abfaa |
+| crm_integration/public/js/sales_order.js | 61b8a7b33406a78b50a87345e74629b9a8fd7dd5abf0cd11438ccc37632e9300 |
+
+沿用 KIT_V1 和销售单权限。提交后的销售单存在组合回执及打印背板才显示「客户原图」。同单按内容合并显示，列出各品目及背板位。点击预览或下载时检查用户读权限，按明细复核回执、CRM 关联和原图摘要，不向浏览器暴露凭证。MES、财务放行和扣库存逻辑未改。
+
+隔离样例 A、B、M 分别涵盖 1+4、1+5、同一 1+5 下两个不同数量的型号。可用 `python tests/kit_artwork.py <夹具目录>` 和 `node tests/kit_artwork_ui.cjs` 复验。实际使用的 ERP 单据、认证和 HTTP 边界在测试中模拟。正式站核对了接口健康、资源指纹、表单脚本缓存及游客 403，当前没有已提交的真实组合单，未创建测试单。

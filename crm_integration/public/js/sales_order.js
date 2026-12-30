@@ -713,3 +713,64 @@ function open_payment_entry_list(frm, show_open) {
 	};
 	frappe.set_route("List", "Payment Entry", "List");
 }
+
+// Original customer artwork is retrieved on demand using the current ERP session.
+frappe.ui.form.on("Sales Order", {
+	refresh(frm) {
+		const doc = frm.doc;
+		if (doc.docstatus !== 1 || !doc.custom_kit_receipt || !doc.custom_crm_order_no) return;
+		const lang = frappe.boot.lang || "";
+		const label = (zh, es, en) => lang.startsWith("zh") ? zh : lang.startsWith("es") ? es : en;
+		const title = label("客户原图", "Originales del cliente", "Customer artwork");
+		const prints = new Map();
+		for (const line of doc.items || []) {
+			if (line.custom_mes_route_scenario !== "KIT_V1" || !line.custom_kit) continue;
+			let kit;
+			try {
+				kit = typeof line.custom_kit === "string" ? JSON.parse(line.custom_kit) : line.custom_kit;
+			} catch {
+				continue;
+			}
+			if (!Array.isArray(kit?.plates)) continue;
+			for (const plate of kit.plates) {
+				if (plate.print !== true || !plate.source_sha256) continue;
+				if (!prints.has(plate.source_sha256)) {
+					prints.set(plate.source_sha256, {line, slot: plate.slot, uses: new Map()});
+				}
+				const uses = prints.get(plate.source_sha256).uses;
+				if (!uses.has(line.item_code)) uses.set(line.item_code, []);
+				uses.get(line.item_code).push(plate.slot);
+			}
+		}
+		if (!prints.size) return;
+		frm.add_custom_button(title, () => {
+			const dialog = new frappe.ui.Dialog({title, fields: [{fieldtype: "HTML", fieldname: "plates"}]});
+			const body = dialog.fields_dict.plates.$wrapper;
+			for (const {line, slot, uses} of prints.values()) {
+				const params = new URLSearchParams({order: doc.name, row: line.name, slot: String(slot)});
+				const url = "/api/method/crm_integration.crm_integration.kit.artwork?" + params.toString();
+				const row = $("<div>").css({display: "flex", alignItems: "center", gap: "16px",
+					padding: "12px 0", borderBottom: "1px solid var(--border-color)"}).appendTo(body);
+				const captions = Array.from(uses, ([code, slots]) =>
+					code + " · " + label("背板", "Placa", "Plate") + " " + slots.join(", "));
+				const preview = $("<a>").attr({href: url, target: "_blank", rel: "noopener"}).appendTo(row);
+				$("<img>").attr({src: url, loading: "lazy", alt: captions[0]})
+					.css({width: "80px", height: "80px", objectFit: "contain", borderRadius: "6px"})
+					.on("error", () => preview.text(label("原图暂不可用", "No disponible", "Unavailable")))
+					.appendTo(preview);
+				const text = $("<div>").css({minWidth: 0, overflowWrap: "anywhere"}).appendTo(row);
+				$("<strong>").text(captions[0]).appendTo(text);
+				if (captions.length > 1) {
+					const details = $("<details>").appendTo(text);
+					$("<summary>").text("+" + (captions.length - 1) + " " +
+						label("个型号", "modelos", "models")).css("cursor", "pointer").appendTo(details);
+					for (const caption of captions.slice(1)) $("<div>").text(caption).appendTo(details);
+				}
+				const links = $("<div>").css({marginTop: "8px", display: "flex", gap: "18px", flexWrap: "wrap"}).appendTo(text);
+				$("<a>").attr({href: url, target: "_blank", rel: "noopener"}).text(label("查看原图", "Ver original", "View original")).appendTo(links);
+				$("<a>").attr({href: url + "&download=1", download: ""}).text(label("下载原图", "Descargar", "Download original")).appendTo(links);
+			}
+			dialog.show();
+		});
+	},
+});

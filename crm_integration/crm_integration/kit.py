@@ -86,7 +86,7 @@ def verify(doc):
 		seen.add(kit["kit_id"])
 		digest = hashlib.sha256(encode({k: v for k, v in kit.items() if k != "digest"}).encode()).hexdigest()
 		check(digest == kit.get("digest") == receipt.get(key))
-		check(kit.get("sku") == row.get("item_code") and kit["sku"].startswith("NDN4030"))
+		check(kit.get("sku") == row.get("item_code") and re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", kit.get("sku") or ""))
 		check(type(kit.get("set_qty")) is int and kit["set_qty"] > 0 and kit["set_qty"] == Decimal(str(row.get("qty"))))
 		check(Decimal(kit["price_mxn"]) == Decimal(str(row.get("rate"))) > 0)
 		check(all(kit.get(k) for k in ("shop_line_id", "template_id", "template_revision", "revision",
@@ -138,3 +138,52 @@ def acknowledge(payload, response, receipt):
 	check(receipt == decode(doc.get("custom_kit_receipt")))
 	verify(doc)
 	return {**response, "kit_receipt": receipt}
+
+
+@frappe.whitelist(methods=["GET"])
+def artwork(order, row, slot, download="0"):
+	"""Read a single authorized, approved plate. Never accept a URL, attachment id or digest from a browser."""
+	import requests
+	from werkzeug.wrappers import Response
+	from crm_integration.crm_integration import sales_order
+
+	require_enabled()
+	check(isinstance(order, str) and bool(order) and isinstance(row, str) and bool(row))
+	check(re.fullmatch(r"[1-9]|10", str(slot)) and str(download) in ("0", "1"))
+	doc = frappe.get_doc("Sales Order", order)
+	doc.check_permission("read")
+	check(doc.docstatus == 1 and doc.get("custom_crm_order_no") and doc.get("custom_kit_receipt"))
+	line = next((item for item in doc.get("items") if item.get("name") == row), None)
+	check(line)
+	key = line.get("custom_crm_order_item_id")
+	kit = verify(doc)[key]
+	check(int(slot) <= len(kit["plates"]))
+	plate = kit["plates"][int(slot) - 1]
+	check(plate["print"])
+	url = sales_order.get_crm_status_api_url().rstrip("/")
+	check(url.endswith("/external/receive/status"))
+	try:
+		response = requests.post(url.removesuffix("status") + "kit-artwork",
+			headers={"X-API-Key": sales_order.get_crm_status_api_key()},
+			json={"erpOrderId": doc.name, "crmOrderNo": doc.get("custom_crm_order_no"),
+				"crmOrderItemId": key, "proofId": plate["proof_id"], "digest": kit["digest"]},
+			verify=sales_order.get_crm_status_api_verify_ssl(), timeout=(4, 20), allow_redirects=False)
+	except requests.RequestException:
+		frappe.throw(frappe._("Original image unavailable. Try again later."))
+	data = response.content
+	check(response.status_code == 200 and hashlib.sha256(data).hexdigest() == plate["source_sha256"])
+	if data.startswith(b"\x89PNG\r\n\x1a\n"):
+		ext, mime = "png", "image/png"
+	elif data.startswith(b"\xff\xd8\xff"):
+		ext, mime = "jpg", "image/jpeg"
+	elif data.startswith(b"RIFF") and data[8:12] == b"WEBP":
+		ext, mime = "webp", "image/webp"
+	else:
+		frappe.throw(frappe._("Invalid image format"))
+	disposition = "attachment" if str(download) == "1" else "inline"
+	filename = re.sub(r"[^A-Za-z0-9_.-]", "_", f"{doc.name}-{line.get('idx')}-{slot}.{ext}")
+	return Response(data, content_type=mime, headers={
+		"Content-Disposition": f'{disposition}; filename="{filename}"',
+		"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
+		"Cross-Origin-Resource-Policy": "same-origin",
+	})
